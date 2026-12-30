@@ -1,0 +1,12 @@
+[build]
+  command = "npm install && npm run build --workspace client"
+  publish = "client/dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# React single-page app fallback. API requests go directly to the configured backend.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
