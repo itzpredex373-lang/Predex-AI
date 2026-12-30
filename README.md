@@ -41,3 +41,15 @@ Set \`CLIENT_ORIGIN\` to the deployed frontend origin and use HTTPS. Keep SQLite
 
 ## Important deployment limitation
 This remains a single-workspace MVP, not a production multi-user SaaS. Conversation, memory, and upload endpoints are not user-authenticated and do not isolate data by account. Do not expose it publicly until authentication, per-user authorization, upload ownership, and deployment-specific security review are implemented. Provider vision support and quotas vary by model and provider.
+
+## Netlify frontend deployment
+
+This repository includes a `netlify.toml` for deploying the React frontend from the repository root. Netlify builds the `client` workspace and publishes `client/dist`.
+
+1. Import this GitHub repository into Netlify.
+2. Keep the build settings from `netlify.toml` (build command: `npm install && npm run build --workspace client`; publish directory: `client/dist`).
+3. In Netlify site environment variables, set `VITE_API_BASE_URL` to the public HTTPS origin of the separately hosted Express backend, without a trailing slash (for example, `https://your-api.example.com`).
+4. On the backend host, set `CLIENT_ORIGIN` to the exact Netlify site origin (for example, `https://your-site.netlify.app`). Keep provider API keys, SQLite, and uploads on the backend host; never put secrets in `VITE_*` variables.
+5. Use persistent disk storage for the backend's SQLite database and `UPLOAD_DIR`. Netlify hosts only the frontend and does not persist the Express server's local files.
+
+After changing `VITE_API_BASE_URL`, trigger a new Netlify deploy because Vite embeds this public setting at build time.
