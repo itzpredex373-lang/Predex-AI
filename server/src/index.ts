@@ -4,7 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { randomUUID } from "node:crypto";
 import db from "./db.js";
-import { config,providerReady } from "./config.js";
+import { config,providerReady,getProviderOrder } from "./config.js";
 import { buildMessages,validateHistory } from "./brain.js";
 import { streamCompletion } from "./provider.js";
 import { z } from "zod";
@@ -15,7 +15,7 @@ app.use(cors({origin:config.CLIENT_ORIGIN}));
 app.use(express.json({limit:"64kb"}));
 app.use("/api",rateLimit({windowMs:60_000,limit:30,standardHeaders:true,legacyHeaders:false}));
 const now=()=>new Date().toISOString();
-app.get("/api/health",(_req,res)=>res.json({ok:true,providerReady,product:"Predex AI"}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,providerReady,providers:getProviderOrder().map(p=>p.name),product:"Predex AI"}));
 app.get("/api/conversations",(_req,res)=>{
   const rows=db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM conversations ORDER BY updated_at DESC LIMIT 100").all();
   res.json(rows);
@@ -61,7 +61,7 @@ app.post("/api/chat",async(req,res)=>{
   let answer="";
   try {
     const memories=db.prepare("SELECT content FROM memories ORDER BY created_at DESC LIMIT 20").all().map((m:any)=>m.content as string);
-    for await(const chunk of streamCompletion(buildMessages(history,memories),controller.signal)) { answer+=chunk; send({type:"delta",content:chunk}); }
+    for await(const event of streamCompletion(buildMessages(history,memories),controller.signal)) { answer+=event.content; send({type:"delta",content:event.content,provider:event.provider}); }
     const time=now(),user=history.at(-1)!;
     const prior=db.prepare("SELECT COUNT(*) AS n FROM messages WHERE conversation_id=?").get(parsed.data.conversationId) as {n:number};
     if(prior.n===0) db.prepare("UPDATE conversations SET title=?,updated_at=? WHERE id=?").run(user.content.slice(0,48),time,parsed.data.conversationId);
