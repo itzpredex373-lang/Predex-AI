@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ChangeEvent} from "react";
 import ReactMarkdown from "react-markdown";
-import {Plus,Send,PanelLeft,Trash2,Sun,Moon,Copy,Settings,MessageSquare, X, Sparkles, AlertCircle, KeyRound,Paperclip,FileText,Image as ImageIcon} from "lucide-react";
+import {Plus,Send,PanelLeft,Trash2,Sun,Moon,Copy,Settings,MessageSquare, X, Sparkles, AlertCircle, KeyRound,Paperclip,FileText} from "lucide-react";
 type Upload={id:string;name:string;mimeType:string;size:number;url?:string};
 type Chat={id:string,title:string};type Msg={role:"user"|"assistant";content:string;attachments?:Upload[]};
 const api=async(path:string,options?:RequestInit)=>{const r=await fetch(path,{headers:{"Content-Type":"application/json",...(options?.headers||{})},...options});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||"Request failed");}return r.status===204?null:r.json();};
