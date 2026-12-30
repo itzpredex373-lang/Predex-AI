@@ -1,21 +1,21 @@
 import { config, getProviderOrder, type ProviderConfig } from "./config.js";
-import type { ChatMessage } from "./brain.js";
+import type { ProviderMessage } from "./brain.js";
 
 export type ProviderStream={provider:string;content:string};
-async function* streamFrom(provider:ProviderConfig,messages:ChatMessage[],signal:AbortSignal):AsyncGenerator<string>{
+async function* streamFrom(provider:ProviderConfig,messages:ProviderMessage[],signal:AbortSignal):AsyncGenerator<string>{
   const timeout=AbortSignal.timeout(config.AI_TIMEOUT_MS);
   const combined=AbortSignal.any([signal,timeout]);
   const base=provider.baseUrl.replace(/\/$/,"");
-  const response=await fetch(`${base}/chat/completions`,{
+  const response=await fetch(base+"/chat/completions",{
     method:"POST",signal:combined,
-    headers:{"Content-Type":"application/json","Authorization":`Bearer ${provider.apiKey}`,"HTTP-Referer":"https://github.com/itzpredex373-lang/Predex-AI","X-Title":"Predex AI"},
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+provider.apiKey,"HTTP-Referer":"https://github.com/itzpredex373-lang/Predex-AI","X-Title":"Predex AI"},
     body:JSON.stringify({model:provider.model,messages,stream:true,temperature:0.7})
   });
   if(!response.ok){
     const detail=(await response.text()).slice(0,350);
-    throw new Error(`${provider.name} returned HTTP ${response.status}: ${detail}`);
+    throw new Error(provider.name+" returned HTTP "+response.status+": "+detail);
   }
-  if(!response.body) throw new Error(`${provider.name} returned an empty stream.`);
+  if(!response.body)throw new Error(provider.name+" returned an empty stream.");
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="";
   try{
     while(true){
@@ -33,7 +33,7 @@ async function* streamFrom(provider:ProviderConfig,messages:ChatMessage[],signal
 }
 
 /** Falls back only before emitting content, avoiding duplicate or mixed answers. */
-export async function* streamCompletion(messages:ChatMessage[],signal:AbortSignal):AsyncGenerator<ProviderStream>{
+export async function* streamCompletion(messages:ProviderMessage[],signal:AbortSignal):AsyncGenerator<ProviderStream>{
   const providers=getProviderOrder();
   if(!providers.length)throw new Error("No AI provider configured. Add at least one provider key and model to the root .env file.");
   const failures:string[]=[];
@@ -50,8 +50,8 @@ export async function* streamCompletion(messages:ChatMessage[],signal:AbortSigna
       if(signal.aborted)throw error;
       const message=error instanceof Error?error.message:"Unknown provider error";
       failures.push(message);
-      if(emitted)throw new Error(`${provider.name} failed after streaming began; retry the request. ${message}`);
+      if(emitted)throw new Error(provider.name+" failed after streaming began; retry the request. "+message);
     }
   }
-  throw new Error(`All configured providers failed: ${failures.join(" | ")}`);
+  throw new Error("All configured providers failed: "+failures.join(" | "));
 }
