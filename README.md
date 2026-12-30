@@ -2,46 +2,42 @@
 
 Predex AI is a web-based conversational assistant powered by external model providers and directed by its own **Predex Core Brain**.
 
-## Included in this MVP
+## Included
 - Responsive React chat UI, conversation history, streaming, copy, dark/light theme.
-- Node.js/Express API with a provider-neutral OpenAI-compatible adapter.
-- Multi-provider switchboard for Gemini, Groq, OpenRouter, and an optional custom provider.
-- Automatic fallback to the next configured provider when a provider fails before it emits an answer.
-- Server-side credentials; API keys are never sent to the browser.
-- Predex Core Brain policy for identity, truthfulness, Bengali/English/Banglish, and privacy.
-- Explicit-consent memory manager and SQLite persistence.
-- Request validation, rate limiting, Helmet security headers, and CORS.
+- Multi-provider switchboard for Gemini, Groq, OpenRouter, and an optional custom OpenAI-compatible provider.
+- Automatic fallback only before a provider emits answer text.
+- Server-side API credentials; keys are never sent to the browser.
+- Predex Core Brain identity, truthfulness, Bengali/English/Banglish, and explicit-consent memory rules.
+- SQLite persistence for chats, messages, memories, and upload metadata.
+- Photo and file attachments: JPEG, PNG, WebP, PDF, DOCX, TXT, Markdown, CSV, JSON, JavaScript/TypeScript, HTML, CSS, Python, XML, and YAML.
+- Images are passed as image inputs to compatible vision models. PDF and DOCX text is extracted server-side; text/code files are read as UTF-8.
+- Uploads are stored outside SQLite in the configured uploads folder. The database stores metadata and extracted text only.
+- Upload validation, per-file size limits, five-file limit, 20 MB combined chat limit, rate limiting, Helmet, and CORS.
 
-## Requirements
+## Requirements and setup
 Node.js 20+.
 
-## Run locally
-```bash
+~~~bash
 npm install
 cp .env.example .env
 npm run dev
-```
-Open http://localhost:5173. Add at least one API key to the root `.env` file to enable AI responses. The app skips providers whose API key is blank.
+~~~
 
-## Provider setup
-Create keys from the providers' official dashboards:
-- Gemini: https://aistudio.google.com/apikey
-- Groq: https://console.groq.com/keys
-- OpenRouter: https://openrouter.ai/keys
+Open http://localhost:5173. Add at least one provider API key to the root \`.env\` file. The default order is \`gemini,groq,openrouter\`; providers without keys are skipped. Official key pages: https://aistudio.google.com/apikey , https://console.groq.com/keys , https://openrouter.ai/keys .
 
-Set keys and model IDs in the root `.env` file. The default order is `gemini,groq,openrouter`. Change `AI_PROVIDER_ORDER` to change priority. The optional legacy `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` provider is tried after the listed providers.
+## Attachments
+Click the paperclip beside the message box. Up to five files can be attached, each up to 15 MB; combined files per chat message must be 20 MB or less. Scanned PDFs may not contain extractable text; OCR is not included. Image understanding depends on the selected model/provider supporting vision. Text extraction is capped per file to protect memory and provider context limits.
 
-Fallback happens only before any response text has been sent to the browser. If a provider fails after streaming starts, Predex AI stops that answer rather than mixing two partial answers.
+The server writes original uploads to \`UPLOAD_DIR\` (default \`./data/uploads\`) and records their metadata in SQLite. Back up both the SQLite database and uploads directory together. Do not commit either directory.
 
-Never put API keys in frontend code, browser storage, or GitHub. Do not send keys in chat.
-
-## Build and run
-```bash
+## Build and verify
+~~~bash
 npm run build
 npm test
 npm start
-```
-Set `CLIENT_ORIGIN` to your deployed frontend origin and use HTTPS. Keep the SQLite data directory on persistent storage.
+~~~
 
-## Current limitations — not production SaaS yet
-This is a single-workspace MVP, not a multi-user hosted product. Conversation and memory endpoints are not user-authenticated, so do not expose the server publicly until authentication and per-user data isolation are implemented. The current release does not include web search, file uploads, voice, or external action tools. Those require additional security, provider credentials, and testing before public deployment.
+Set \`CLIENT_ORIGIN\` to the deployed frontend origin and use HTTPS. Keep SQLite and uploads on persistent storage.
+
+## Important deployment limitation
+This remains a single-workspace MVP, not a production multi-user SaaS. Conversation, memory, and upload endpoints are not user-authenticated and do not isolate data by account. Do not expose it publicly until authentication, per-user authorization, upload ownership, and deployment-specific security review are implemented. Provider vision support and quotas vary by model and provider.
