@@ -5,13 +5,14 @@ type Upload={id:string;name:string;mimeType:string;size:number;url?:string};
 type Chat={id:string,title:string};type Msg={role:"user"|"assistant";content:string;attachments?:Upload[]};
 const api=async(path:string,options?:RequestInit)=>{const r=await fetch(path,{headers:{"Content-Type":"application/json",...(options?.headers||{})},...options});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||"Request failed");}return r.status===204?null:r.json();};
 const sizeLabel=(bytes:number)=>bytes<1024*1024?Math.max(1,Math.round(bytes/1024))+" KB":(bytes/1024/1024).toFixed(1)+" MB";
+const parseAttachments=(raw:string)=>{try{return JSON.parse(raw||"[]") as Upload[]}catch{return []}};
 export default function App(){
  const [chats,setChats]=useState<Chat[]>([]),[active,setActive]=useState(""),[messages,setMessages]=useState<Msg[]>([]),[input,setInput]=useState(""),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[error,setError]=useState(""),[ready,setReady]=useState(false),[dark,setDark]=useState(true),[sidebar,setSidebar]=useState(true),[settings,setSettings]=useState(false),[memories,setMemories]=useState<any[]>([]),[memory,setMemory]=useState(""),[attachments,setAttachments]=useState<Upload[]>([]);
  const bottom=useRef<HTMLDivElement>(null),field=useRef<HTMLTextAreaElement>(null),filePicker=useRef<HTMLInputElement>(null);
  const refresh=async()=>{try{const [c,h,m]=await Promise.all([api("/api/conversations"),api("/api/health"),api("/api/memories")]);setChats(c);setReady(h.providerReady);setMemories(m);}catch(e){setError((e as Error).message);}};
  useEffect(()=>{refresh();},[]);useEffect(()=>{bottom.current?.scrollIntoView({behavior:"smooth"});},[messages]);
  const newChat=async()=>{try{const c=await api("/api/conversations",{method:"POST",body:"{}"});setChats((v)=>[c,...v]);setActive(c.id);setMessages([]);setAttachments([]);setError("");setSettings(false);field.current?.focus();}catch(e){setError((e as Error).message);}};
- const openChat=async(id:string)=>{try{const m=await api("/api/conversations/"+id+"/messages");setActive(id);setMessages(m.map((x:any)=>({role:x.role,content:x.content})));setAttachments([]);setSettings(false);setSidebar(false);}catch(e){setError((e as Error).message);}};
+ const openChat=async(id:string)=>{try{const m=await api("/api/conversations/"+id+"/messages");setActive(id);setMessages(m.map((x:any)=>({role:x.role,content:x.content,attachments:parseAttachments(x.attachments)})));setAttachments([]);setSettings(false);setSidebar(false);}catch(e){setError((e as Error).message);}};
  const removeChat=async(id:string)=>{if(!confirm("Delete this conversation?"))return;await api("/api/conversations/"+id,{method:"DELETE"});setChats(v=>v.filter(c=>c.id!==id));if(active===id){setActive("");setMessages([]);setAttachments([]);}};
  const uploadFiles=async(e:ChangeEvent<HTMLInputElement>)=>{
   const files=Array.from(e.target.files||[]);e.target.value="";if(!files.length)return;
