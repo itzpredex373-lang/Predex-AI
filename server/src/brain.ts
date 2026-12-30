@@ -12,6 +12,7 @@ export type TextPart={type:"text";text:string};
 export type ImagePart={type:"image_url";image_url:{url:string}};
 export type MessageContent=string|Array<TextPart|ImagePart>;
 export type ChatMessage={role:"user"|"assistant";content:MessageContent};
+export type ProviderMessage={role:"system"|"user"|"assistant";content:MessageContent};
 export function validateHistory(input:unknown):ChatMessage[] {
   if(!Array.isArray(input) || input.length>40) throw new Error("Invalid conversation history.");
   return input.map((item:any)=>{
@@ -19,7 +20,7 @@ export function validateHistory(input:unknown):ChatMessage[] {
     return {role:item.role,content:item.content};
   });
 }
-export function buildMessages(history:ChatMessage[], approvedMemories:string[]) {
+export function buildMessages(history:ChatMessage[], approvedMemories:string[]):ProviderMessage[] {
   const memoryContext=approvedMemories.length ? "\nUser-approved saved context (use only if relevant):\n"+approvedMemories.join("\n") : "";
-  return [{role:"system" as const,content:PREDEx_SYSTEM_PROMPT+memoryContext},...history];
+  return [{role:"system",content:PREDEx_SYSTEM_PROMPT+memoryContext},...history];
 }
