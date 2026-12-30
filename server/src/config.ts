@@ -2,14 +2,14 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { z } from "zod";
 
-// The repository root is the normal working directory for npm workspaces.
 dotenv.config({ path: process.env.ENV_FILE || path.resolve(process.cwd(), ".env") });
 
 const schema=z.object({
   PORT:z.coerce.number().int().positive().default(8787),
   CLIENT_ORIGIN:z.string().default("http://localhost:5173"),
   DATABASE_PATH:z.string().default("./data/predex.sqlite"),
-  // Legacy single-provider settings remain supported.
+  UPLOAD_DIR:z.string().default("./data/uploads"),
+  MAX_UPLOAD_MB:z.coerce.number().int().min(1).max(25).default(15),
   AI_BASE_URL:z.string().url().optional().or(z.literal("")),
   AI_API_KEY:z.string().optional().default(""),
   AI_MODEL:z.string().optional().default(""),
@@ -26,7 +26,6 @@ const schema=z.object({
   AI_TIMEOUT_MS:z.coerce.number().int().min(1000).max(120000).default(45000)
 });
 export const config=schema.parse(process.env);
-
 export type ProviderName="gemini"|"groq"|"openrouter"|"custom";
 export type ProviderConfig={name:ProviderName;baseUrl:string;apiKey:string;model:string};
 const configured:Record<ProviderName,ProviderConfig>={
@@ -37,7 +36,6 @@ const configured:Record<ProviderName,ProviderConfig>={
 };
 export function getProviderOrder():ProviderConfig[]{
   const order=config.AI_PROVIDER_ORDER.split(",").map(v=>v.trim().toLowerCase()).filter(Boolean) as ProviderName[];
-  const names=[...order,"custom"];
-  return [...new Set(names)].map(name=>configured[name]).filter(p=>Boolean(p.baseUrl&&p.apiKey&&p.model));
+  return [...new Set([...order,"custom"])].map(name=>configured[name]).filter(p=>Boolean(p.baseUrl&&p.apiKey&&p.model));
 }
 export const providerReady=getProviderOrder().length>0;
