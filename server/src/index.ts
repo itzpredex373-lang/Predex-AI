@@ -47,7 +47,7 @@ app.post("/api/conversations",(_req,res)=>{
 app.get("/api/conversations/:id/messages",(req,res)=>{
   const exists=db.prepare("SELECT id FROM conversations WHERE id=?").get(req.params.id);
   if(!exists)return res.status(404).json({error:"Conversation not found."});
-  res.json(db.prepare("SELECT id,role,content,created_at AS createdAt FROM messages WHERE conversation_id=? ORDER BY created_at").all(req.params.id));
+  res.json(db.prepare("SELECT id,role,content,created_at AS createdAt,attachments_json AS attachments FROM messages WHERE conversation_id=? ORDER BY created_at").all(req.params.id));
 });
 app.delete("/api/conversations/:id",(req,res)=>{
   db.prepare("DELETE FROM conversations WHERE id=?").run(req.params.id);res.status(204).end();
@@ -157,7 +157,8 @@ app.post("/api/chat",async(req,res)=>{
     const prior=db.prepare("SELECT COUNT(*) AS n FROM messages WHERE conversation_id=?").get(parsed.data.conversationId) as {n:number};
     if(prior.n===0)db.prepare("UPDATE conversations SET title=?,updated_at=? WHERE id=?").run(String(user.content).slice(0,48)||"File analysis",time,parsed.data.conversationId);
     else db.prepare("UPDATE conversations SET updated_at=? WHERE id=?").run(time,parsed.data.conversationId);
-    db.prepare("INSERT INTO messages(id,conversation_id,role,content,created_at) VALUES(?,?,?,?,?)").run(randomUUID(),parsed.data.conversationId,"user",savedUserContent,time);
+    const attachmentMeta=attached.map((f:any)=>({id:f.id,name:f.original_name,mimeType:f.mime_type,size:f.size_bytes,url:f.mime_type.startsWith("image/")?("/api/uploads/"+f.id):undefined}));
+    db.prepare("INSERT INTO messages(id,conversation_id,role,content,created_at,attachments_json) VALUES(?,?,?,?,?,?)").run(randomUUID(),parsed.data.conversationId,"user",savedUserContent,time,JSON.stringify(attachmentMeta));
     if(answer)db.prepare("INSERT INTO messages(id,conversation_id,role,content,created_at) VALUES(?,?,?,?,?)").run(randomUUID(),parsed.data.conversationId,"assistant",answer,now());
     send({type:"done"});
   }catch(error){if(!controller.signal.aborted)send({type:"error",message:(error as Error).message||"AI request failed."});}
