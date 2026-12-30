@@ -14,3 +14,9 @@ test("approved memory is passed only as context",()=>{
   const result=buildMessages([{role:"user",content:"Hello"}],["prefers Bengali"]);
   assert.match(result[0].content,/prefers Bengali/);
 });
+
+test("provider message builder preserves multimodal attachment parts",()=>{
+  const parts=[{type:"text" as const,text:"Describe this image."},{type:"image_url" as const,image_url:{url:"data:image/png;base64,AA=="}}];
+  const result=buildMessages([{role:"user",content:parts}],[]);
+  assert.deepEqual(result.at(-1)?.content,parts);
+});
