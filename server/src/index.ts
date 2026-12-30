@@ -52,7 +52,7 @@ app.post("/api/chat",async(req,res)=>{
   if(history.at(-1)?.role!=="user") return res.status(400).json({error:"The latest message must be from the user."});
   if(!providerReady) return res.status(503).json({error:"Predex AI is ready, but its AI provider is not configured yet. Add your API settings to .env."});
   const controller=new AbortController();
-  req.on("close",()=>{if(!res.writableEnded) controller.abort();});
+  res.on("close",()=>{if(!res.writableEnded) controller.abort();});
   res.setHeader("Content-Type","text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control","no-cache, no-transform");
   res.setHeader("Connection","keep-alive");
