@@ -40,7 +40,7 @@ const adminUsername=(config.ADMIN_USERNAME||"").trim().toLowerCase();
 const adminPasswordHash=(config.ADMIN_PASSWORD_HASH||"").trim();
 if(adminUsername&&adminPasswordHash){
  const existing=db.prepare("SELECT id FROM users WHERE username=?").get(adminUsername) as {id:string}|undefined;
- if(existing)db.prepare("UPDATE users SET role='admin',display_name=? WHERE id=?").run(config.ADMIN_USERNAME,existing.id);
+ if(existing)db.prepare("UPDATE users SET role='admin',display_name=?,password_hash=? WHERE id=?").run(config.ADMIN_USERNAME,adminPasswordHash,existing.id);
  else db.prepare("INSERT INTO users(id,email,password_hash,display_name,created_at,username,role) VALUES(?,?,?,?,?,?, 'admin')").run(randomUUID(),adminUsername+"@accounts.predex.invalid",adminPasswordHash,config.ADMIN_USERNAME,new Date().toISOString(),adminUsername);
 }
 for(const table of ["conversations","memories","uploads"]){
