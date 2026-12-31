@@ -5,6 +5,7 @@ on:
     branches: [feature/provider-switchboard]
     paths:
       - "client/**"
+      - "server/src/auth.ts"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
