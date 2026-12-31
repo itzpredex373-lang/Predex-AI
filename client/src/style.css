@@ -258,3 +258,22 @@ button{cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:760px){.settings-search{margin:14px 0 17px}.settings-search kbd{display:none}.native-page-heading{padding-bottom:15px}.account-info-grid{gap:9px}}
 @media(prefers-reduced-motion:reduce){.explore-card:after{transition:none}}
+
+
+/* Final polish: username auth and export actions */
+.auth-card{position:relative;overflow:hidden}
+.auth-card:before{position:absolute;top:-90px;right:-70px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,#8c7bff2b,transparent 70%);content:"";pointer-events:none}
+.auth-card>*{position:relative}
+.auth-card label input{transition:border-color .2s,box-shadow .2s,transform .2s}
+.auth-card label input:focus{transform:translateY(-1px)}
+.auth-submit{box-shadow:0 8px 22px #7765ed30;transition:transform .18s,filter .18s,box-shadow .18s}
+.auth-submit:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 12px 28px #7765ed45;filter:brightness(1.08)}
+.auth-switch{transition:opacity .18s,transform .18s}
+.auth-switch:hover{opacity:.8;transform:translateY(-1px)}
+.account-actions{flex-wrap:wrap}
+.account-actions .secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+@keyframes auth-shimmer{0%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+.auth-card .auth-submit{position:relative;overflow:hidden}
+.auth-card .auth-submit:after{position:absolute;inset:0;width:35%;background:linear-gradient(90deg,transparent,#ffffff20,transparent);content:"";transform:translateX(-130%)}
+.auth-card .auth-submit:not(:disabled):hover:after{animation:auth-shimmer .7s ease}
+@media(max-width:420px){.account-actions{flex-direction:column}.account-actions button{width:100%}}
