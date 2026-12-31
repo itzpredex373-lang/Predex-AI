@@ -13,7 +13,8 @@ import { config,providerReady,getProviderOrder } from "./config.js";
 import { buildMessages,validateHistory,type ChatMessage } from "./brain.js";
 import { streamCompletion } from "./provider.js";
 import { z } from "zod";
-import { hashPassword,verifyPassword,setSession,clearSession,requireAuth } from "./auth.js";
+import { hashPassword,verifyPassword,setSession,clearSession,requireAuth,requireAdmin } from "./auth.js";
+import { encryptProviderKey,listAdminProviders,getActiveProviders } from "./providerStore.js";
 
 const allowedOrigins=[config.CLIENT_ORIGIN,...config.CLIENT_ORIGINS.split(",")].map(value=>value.trim()).filter(Boolean);
 const app=express();
@@ -36,7 +37,7 @@ function validateFile(buffer:Buffer,ext:string){
   if(ext===".docx")return buffer[0]===0x50&&buffer[1]===0x4b;
   return !buffer.includes(0);
 }
-app.get("/api/health",(_req,res)=>res.json({ok:true,providerReady,providers:getProviderOrder().map(p=>p.name),product:"Predex AI"}));
+app.get("/api/health",(_req,res)=>{const providers=getActiveProviders();res.json({ok:true,providerReady:providers.length>0,providers:providers.map(p=>p.name),product:"Predex AI"});});
 app.use("/api",(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&(!req.headers.origin||!allowedOrigins.includes(req.headers.origin)))return res.status(403).json({error:"Request origin not allowed."});next();});
 app.post("/api/auth/signup",async(req,res)=>{
  const parsed=z.object({username:z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/),password:z.string().min(10).max(128),confirmPassword:z.string().min(10).max(128)}).refine(v=>v.password===v.confirmPassword,{path:["confirmPassword"],message:"Passwords do not match."}).safeParse(req.body);
