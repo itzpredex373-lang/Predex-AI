@@ -1,24 +1,25 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import type { Request, Response, NextFunction } from "express";
 import db from "./db.js";
 import { config } from "./config.js";
+const scrypt=promisify(scryptCallback);
 const SESSION_DAYS=30;
 const SESSION_MS=SESSION_DAYS*24*60*60*1000;
 const cookieName="predex_session";
-const hash=(value:string)=>createHash("sha256").update(value).digest("hex");
 const sessionSecret=()=>{if(!config.SESSION_SECRET||config.SESSION_SECRET.length<32)throw new Error("Session signing is not configured.");return config.SESSION_SECRET;};
 function sign(value:string){return createHmac("sha256",sessionSecret()).update(value).digest("base64url");}
 export async function hashPassword(password:string){
  const salt=randomBytes(16);
- const {scrypt}=await import("node:crypto");
- return new Promise<string>((resolve,reject)=>scrypt(password,salt,64,(error,derived)=>error?reject(error):resolve(salt.toString("hex")+":"+derived.toString("hex"))));
+ const derived=await scrypt(password,salt,64) as Buffer;
+ return salt.toString("hex")+":"+derived.toString("hex");
 }
 export async function verifyPassword(password:string,stored:string){
  const [saltHex,keyHex]=stored.split(":");
  if(!saltHex||!keyHex)return false;
- const {scrypt}=await import("node:crypto");
  const expected=Buffer.from(keyHex,"hex");
- return new Promise<boolean>((resolve,reject)=>scrypt(password,Buffer.from(saltHex,"hex"),expected.length,(error,actual)=>error?reject(error):resolve(expected.length===actual.length&&timingSafeEqual(expected,actual))));
+ const actual=await scrypt(password,Buffer.from(saltHex,"hex"),expected.length) as Buffer;
+ return expected.length===actual.length&&timingSafeEqual(expected,actual);
 }
 export function setSession(res:Response,userId:string){
  const payload=Buffer.from(JSON.stringify({sub:userId,exp:Date.now()+SESSION_MS,jti:randomBytes(16).toString("hex")})).toString("base64url");
