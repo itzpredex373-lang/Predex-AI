@@ -23,12 +23,12 @@ cp .env.example .env
 npm run dev
 ~~~
 
-Open http://localhost:5173. Add at least one provider API key to the root \`.env\` file. The default order is \`gemini,groq,openrouter\`; providers without keys are skipped. Official key pages: https://aistudio.google.com/apikey , https://console.groq.com/keys , https://openrouter.ai/keys .
+Open http://localhost:5173. Add at least one provider API key to the root `.env` file. The default order is `gemini,groq,openrouter`; providers without keys are skipped. The default Gemini model is `gemini-3.5-flash-lite`. Official key pages: https://aistudio.google.com/apikey , https://console.groq.com/keys , https://openrouter.ai/keys .
 
 ## Attachments
 Click the paperclip beside the message box. Up to five files can be attached, each up to 15 MB; combined files per chat message must be 20 MB or less. Scanned PDFs may not contain extractable text; OCR is not included. Image understanding depends on the selected model/provider supporting vision. Text extraction is capped per file to protect memory and provider context limits.
 
-The server writes original uploads to \`UPLOAD_DIR\` (default \`./data/uploads\`) and records their metadata in SQLite. Back up both the SQLite database and uploads directory together. Do not commit either directory.
+The server writes original uploads to `UPLOAD_DIR` (default `./data/uploads`) and records their metadata in SQLite. Back up both the SQLite database and uploads directory together. Do not commit either directory.
 
 ## Build and verify
 ~~~bash
@@ -37,7 +37,7 @@ npm test
 npm start
 ~~~
 
-Set \`CLIENT_ORIGIN\` to the deployed frontend origin and use HTTPS. Keep SQLite and uploads on persistent storage.
+Set `CLIENT_ORIGIN` to the deployed frontend origin and use HTTPS. Keep SQLite and uploads on persistent storage.
 
 ## Important deployment limitation
 This remains a single-workspace MVP, not a production multi-user SaaS. Conversation, memory, and upload endpoints are not user-authenticated and do not isolate data by account. Do not expose it publicly until authentication, per-user authorization, upload ownership, and deployment-specific security review are implemented. Provider vision support and quotas vary by model and provider.
