@@ -14,7 +14,7 @@ import { buildMessages,validateHistory,type ChatMessage } from "./brain.js";
 import { streamCompletion } from "./provider.js";
 import { z } from "zod";
 import { hashPassword,verifyPassword,setSession,clearSession,requireAuth,requireAdmin } from "./auth.js";
-import { encryptProviderKey,listAdminProviders,getActiveProviders } from "./providerStore.js";
+import { encryptProviderKey,decryptProviderKey,listAdminProviders,getActiveProviders } from "./providerStore.js";
 
 const allowedOrigins=[config.CLIENT_ORIGIN,...config.CLIENT_ORIGINS.split(",")].map(value=>value.trim()).filter(Boolean);
 const app=express();
@@ -101,6 +101,12 @@ app.delete("/api/admin/users/:id",(req,res)=>{
  if(target.role==="admin")return res.status(403).json({error:"Administrator accounts cannot be deleted here."});
  db.prepare("DELETE FROM users WHERE id=?").run(target.id);
  res.status(204).end();
+});
+app.get("/api/admin/providers/:id/reveal",(req,res)=>{
+ const row=db.prepare("SELECT encrypted_key AS encryptedKey FROM admin_providers WHERE id=?").get(req.params.id) as {encryptedKey:string}|undefined;
+ if(!row)return res.status(404).json({error:"Provider key not found."});
+ try{res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");res.setHeader("Pragma","no-cache");res.json({apiKey:decryptProviderKey(row.encryptedKey)});}
+ catch{return res.status(503).json({error:"Could not decrypt this provider key. Check the server encryption configuration."});}
 });
 app.get("/api/admin/providers",(_req,res)=>res.json(listAdminProviders()));
 app.post("/api/admin/providers",(req,res)=>{
