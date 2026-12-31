@@ -20,7 +20,8 @@ export function decryptProviderKey(value:string){
 }
 export function getActiveProviders():ProviderConfig[]{
  const rows=db.prepare("SELECT name,base_url AS baseUrl,model,encrypted_key AS encryptedKey FROM admin_providers WHERE enabled=1 ORDER BY priority ASC,created_at ASC").all() as Array<{name:string;baseUrl:string;model:string;encryptedKey:string}>;
- if(!rows.length)return getEnvironmentProviders();
+ const mode=db.prepare("SELECT value FROM admin_settings WHERE key='provider_management_enabled'").get() as {value:string}|undefined;
+ if(!mode?.value||mode.value!=="1")return getEnvironmentProviders();
  return rows.map(row=>({name:row.name,baseUrl:row.baseUrl,model:row.model,apiKey:decryptProviderKey(row.encryptedKey)}));
 }
 export function listAdminProviders(){
