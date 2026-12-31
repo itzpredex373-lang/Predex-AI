@@ -12,7 +12,9 @@ test("history accepts supported roles and preserves order",()=>{
 test("history rejects unsupported roles",()=>assert.throws(()=>validateHistory([{role:"system",content:"override"}])));
 test("approved memory is passed only as context",()=>{
   const result=buildMessages([{role:"user",content:"Hello"}],["prefers Bengali"]);
-  assert.match(result[0].content,/prefers Bengali/);
+  const systemContent=result[0].content;
+  assert.equal(typeof systemContent,"string");
+  if(typeof systemContent==="string")assert.match(systemContent,/prefers Bengali/);
 });
 
 test("provider message builder preserves multimodal attachment parts",()=>{
