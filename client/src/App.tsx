@@ -5,7 +5,7 @@ type Upload={id:string;name:string;mimeType:string;size:number;url?:string};
 type Chat={id:string,title:string};type Msg={role:"user"|"assistant";content:string;attachments?:Upload[]};
 const API_BASE=(import.meta.env.VITE_API_BASE_URL||"").replace(/\/$/,"");
 const apiUrl=(path:string)=>API_BASE+path;
-const api=async(path:string,options?:RequestInit)=>{const r=await fetch(apiUrl(path),{credentials:"include",headers:{"Content-Type":"application/json",...(options?.headers||{})},...options});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||"Request failed");}return r.status===204?null:r.json();};
+const SESSION_TOKEN_KEY="predex_session_token";\nconst sessionFetch=(path:string,options?:RequestInit)=>{const headers=new Headers(options?.headers||{});const token=localStorage.getItem(SESSION_TOKEN_KEY);if(token)headers.set("Authorization","Bearer "+token);return fetch(apiUrl(path),{credentials:"include",...options,headers});};\nconst api=async(path:string,options?:RequestInit)=>{const headers=new Headers(options?.headers||{});if(!headers.has("Content-Type"))headers.set("Content-Type","application/json");const r=await sessionFetch(path,{...options,headers});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||"Request failed");}return r.status===204?null:r.json();};
 const sizeLabel=(bytes:number)=>bytes<1024*1024?Math.max(1,Math.round(bytes/1024))+" KB":(bytes/1024/1024).toFixed(1)+" MB";
 const parseAttachments=(raw:string)=>{try{return JSON.parse(raw||"[]") as Upload[]}catch{return []}};
 function AdminPanel({onError,currentUserId}:{onError:(message:string)=>void;currentUserId:string}){
@@ -26,8 +26,8 @@ export default function App(){
  const bottom=useRef<HTMLDivElement>(null),field=useRef<HTMLTextAreaElement>(null),filePicker=useRef<HTMLInputElement>(null);
  const refresh=async()=>{try{const [c,m]=await Promise.all([api("/api/conversations"),api("/api/memories")]);setChats(c);setMemories(m);}catch(e){setError((e as Error).message);}};
  useEffect(()=>{api("/api/auth/me").then((r:any)=>{setAuthUser(r.user);return refresh();}).catch(()=>{}).finally(()=>setAuthReady(true));},[]);useEffect(()=>{bottom.current?.scrollIntoView({behavior:"smooth"});},[messages]);
- const submitAuth=async(e:FormEvent)=>{e.preventDefault();setError("");if(authMode==="signup"&&authPassword!==authConfirm){setError("Passwords do not match.");return;}setAuthBusy(true);try{const result=await api(authMode==="signup"?"/api/auth/signup":"/api/auth/login",{method:"POST",body:JSON.stringify(authMode==="signup"?{username:authUsername,password:authPassword,confirmPassword:authConfirm}:{username:authUsername,password:authPassword})});setAuthUser(result.user);await refresh();}catch(e){setError((e as Error).message);}finally{setAuthBusy(false);}};
- const logout=async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"});}finally{setAuthUser(null);setChats([]);setMessages([]);setMemories([]);setActive("");setAttachments([]);setSettings(false);}};
+ const submitAuth=async(e:FormEvent)=>{e.preventDefault();setError("");if(authMode==="signup"&&authPassword!==authConfirm){setError("Passwords do not match.");return;}setAuthBusy(true);try{const result=await api(authMode==="signup"?"/api/auth/signup":"/api/auth/login",{method:"POST",body:JSON.stringify(authMode==="signup"?{username:authUsername,password:authPassword,confirmPassword:authConfirm}:{username:authUsername,password:authPassword})});if(result.sessionToken)localStorage.setItem(SESSION_TOKEN_KEY,result.sessionToken);setAuthUser(result.user);await refresh();}catch(e){setError((e as Error).message);}finally{setAuthBusy(false);}};
+ const logout=async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"});}finally{localStorage.removeItem(SESSION_TOKEN_KEY);setAuthUser(null);setChats([]);setMessages([]);setMemories([]);setActive("");setAttachments([]);setSettings(false);}};
 
  const newChat=async()=>{try{const c=await api("/api/conversations",{method:"POST",body:"{}"});setChats((v)=>[c,...v]);setActive(c.id);setMessages([]);setAttachments([]);setError("");setSettings(false);setNativePage("home");field.current?.focus();}catch(e){setError((e as Error).message);}};
  const openChat=async(id:string)=>{try{const m=await api("/api/conversations/"+id+"/messages");setActive(id);setMessages(m.map((x:any)=>({role:x.role,content:x.content,attachments:parseAttachments(x.attachments)})));setAttachments([]);setSettings(false);setNativePage("home");setSidebar(false);}catch(e){setError((e as Error).message);}};
@@ -36,15 +36,15 @@ export default function App(){
   const files=Array.from(e.target.files||[]);e.target.value="";if(!files.length)return;
   if(attachments.length+files.length>5){setError("You can attach up to 5 files per message.");return;}
   const data=new FormData();files.forEach(f=>data.append("files",f));setUploading(true);setError("");
-  try{const r=await fetch(apiUrl("/api/uploads"),{method:"POST",credentials:"include",body:data});const result=await r.json();if(!r.ok)throw new Error(result.error||"Upload failed");setAttachments(v=>[...v,...result]);}
+  try{const r=await sessionFetch("/api/uploads",{method:"POST",credentials:"include",body:data});const result=await r.json();if(!r.ok)throw new Error(result.error||"Upload failed");setAttachments(v=>[...v,...result]);}
   catch(err){setError((err as Error).message);}finally{setUploading(false);}
  };
- const removeAttachment=async(file:Upload)=>{setAttachments(v=>v.filter(x=>x.id!==file.id));try{await fetch(apiUrl("/api/uploads/"+file.id),{method:"DELETE"});}catch{/* Local chip is removed even if cleanup is retried later. */}};
+ const removeAttachment=async(file:Upload)=>{setAttachments(v=>v.filter(x=>x.id!==file.id));try{await sessionFetch("/api/uploads/"+file.id,{method:"DELETE"});}catch{/* Local chip is removed even if cleanup is retried later. */}};
  const send=async()=>{const text=input.trim();if((!text&&!attachments.length)||busy||uploading)return;setError("");let id=active;
   const prompt=text||"Please analyze the attached file(s).";
   try{if(!id){const c=await api("/api/conversations",{method:"POST",body:"{}"});id=c.id;setActive(id);setChats(v=>[c,...v]);}
    const next=[...messages,{role:"user" as const,content:prompt,attachments:[...attachments]}];setMessages([...next,{role:"assistant",content:""}]);setInput("");setBusy(true);
-   const r=await fetch(apiUrl("/api/chat"),{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({conversationId:id,messages:next.map(m=>({role:m.role,content:m.content})),attachments:attachments.map(a=>a.id)})});
+   const r=await sessionFetch("/api/chat",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({conversationId:id,messages:next.map(m=>({role:m.role,content:m.content})),attachments:attachments.map(a=>a.id)})});
    if(!r.ok){const e=await r.json();throw new Error(e.error||"Chat request failed");}
    const reader=r.body!.getReader(),decoder=new TextDecoder();let buffer="",answer="";
    while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split("\n");buffer=lines.pop()||"";
@@ -53,7 +53,7 @@ export default function App(){
    setAttachments([]);await refresh();
   }catch(e){setError((e as Error).message);setMessages(v=>v.filter((m,i)=>!(i===v.length-1&&m.role==="assistant"&&!m.content)));}finally{setBusy(false);field.current?.focus();}
  };
- const exportChats=async()=>{try{setError("");const response=await fetch(apiUrl("/api/export"),{credentials:"include"});if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.error||"Could not export chats.");}const blob=await response.blob(),url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download="predex-ai-chats.json";document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);}catch(e){setError((e as Error).message);}};
+ const exportChats=async()=>{try{setError("");const response=await sessionFetch("/api/export",{credentials:"include"});if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.error||"Could not export chats.");}const blob=await response.blob(),url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download="predex-ai-chats.json";document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);}catch(e){setError((e as Error).message);}};
  const saveMemory=async()=>{if(!memory.trim())return;try{await api("/api/memories",{method:"POST",body:JSON.stringify({content:memory,consent:true})});setMemory("");setMemories(await api("/api/memories"));}catch(e){setError((e as Error).message);}};
  const deleteMemory=async(id:string)=>{await api("/api/memories/"+id,{method:"DELETE"});setMemories(await api("/api/memories"));};
  if(!authReady)return <div className={dark?"app dark":"app light"}><div className="auth-loading"><Sparkles/> Loading Predex AI…</div></div>;
