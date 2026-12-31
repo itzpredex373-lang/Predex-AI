@@ -26,7 +26,7 @@ export function setSession(res:Response,userId:string){
  res.cookie(cookieName,token,cookieOptions);
 }
 export function clearSession(req:Request,res:Response){
- const token=req.cookies?.[cookieName]||readCookie(req.headers.cookie,cookieName);
+ const token=readCookie(req.headers.cookie,cookieName);
  if(token)db.prepare("DELETE FROM sessions WHERE token_hash=?").run(hash(token));
  res.clearCookie(cookieName,{httpOnly:true,secure:true,sameSite:"none",path:"/"});
 }
