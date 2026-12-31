@@ -52,14 +52,14 @@ app.post("/api/auth/signup",async(req,res)=>{
 app.post("/api/auth/login",async(req,res)=>{
  const parsed=z.object({username:z.string().trim().min(3).max(24),password:z.string().min(1).max(128)}).safeParse(req.body);
  if(!parsed.success)return res.status(400).json({error:"Enter your username and password."});
- const user=db.prepare("SELECT id,username,password_hash AS passwordHash,display_name AS displayName,is_banned AS isBanned FROM users WHERE username=?").get(parsed.data.username.toLowerCase()) as {id:string;username:string;passwordHash:string;displayName:string;isBanned:number}|undefined;
+ const user=db.prepare("SELECT id,username,password_hash AS passwordHash,display_name AS displayName,role,is_banned AS isBanned FROM users WHERE username=?").get(parsed.data.username.toLowerCase()) as {id:string;username:string;passwordHash:string;displayName:string;role:string;isBanned:number}|undefined;
  if(!user||user.isBanned||!(await verifyPassword(parsed.data.password,user.passwordHash)))return res.status(401).json({error:"Username or password is incorrect."});
- setSession(res,user.id);res.json({user:{id:user.id,username:user.username,displayName:user.displayName}});
+ setSession(res,user.id);res.json({user:{id:user.id,username:user.username,displayName:user.displayName,role:user.role}});
 });
 app.post("/api/auth/logout",(req,res)=>{clearSession(req,res);res.status(204).end();});
 app.use("/api",requireAuth);
 app.get("/api/auth/me",(req,res)=>{
- const user=db.prepare("SELECT id,username,display_name AS displayName FROM users WHERE id=?").get(req.userId);
+ const user=db.prepare("SELECT id,username,display_name AS displayName,role FROM users WHERE id=?").get(req.userId);
  if(!user)return res.status(401).json({error:"Account not found. Please sign in again."});
  res.json({user:{...user,role:req.userRole}});
 });
