@@ -14,7 +14,7 @@ import { buildMessages,validateHistory,type ChatMessage } from "./brain.js";
 import { streamCompletion } from "./provider.js";
 import { z } from "zod";
 import { hashPassword,verifyPassword,setSession,clearSession,requireAuth,requireAdmin } from "./auth.js";
-import { encryptProviderKey,decryptProviderKey,listAdminProviders,getActiveProviders } from "./providerStore.js";
+import { getActiveProviders } from "./providerStore.js";
 
 const allowedOrigins=[config.CLIENT_ORIGIN,...config.CLIENT_ORIGINS.split(",")].map(value=>value.trim()).filter(Boolean);
 const app=express();
@@ -102,27 +102,6 @@ app.delete("/api/admin/users/:id",(req,res)=>{
  db.prepare("DELETE FROM users WHERE id=?").run(target.id);
  res.status(204).end();
 });
-app.get("/api/admin/providers/:id/reveal",(req,res)=>{
- const row=db.prepare("SELECT encrypted_key AS encryptedKey FROM admin_providers WHERE id=?").get(req.params.id) as {encryptedKey:string}|undefined;
- if(!row)return res.status(404).json({error:"Provider key not found."});
- try{res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");res.setHeader("Pragma","no-cache");res.json({apiKey:decryptProviderKey(row.encryptedKey)});}
- catch{return res.status(503).json({error:"Could not decrypt this provider key. Check the server encryption configuration."});}
-});
-app.get("/api/admin/providers",(_req,res)=>res.json(listAdminProviders()));
-app.post("/api/admin/providers",(req,res)=>{
- const parsed=z.object({id:z.string().uuid().optional(),name:z.string().trim().min(2).max(40).regex(/^[a-zA-Z0-9_-]+$/),baseUrl:z.string().url(),model:z.string().trim().min(1).max(160),apiKey:z.string().max(500).optional().default(""),enabled:z.boolean().default(true),priority:z.number().int().min(0).max(1000).default(100)}).safeParse(req.body);
- if(!parsed.success)return res.status(400).json({error:parsed.error.issues[0]?.message||"Invalid provider settings."});
- const p=parsed.data,existing=p.id?db.prepare("SELECT encrypted_key FROM admin_providers WHERE id=?").get(p.id) as {encrypted_key:string}|undefined:undefined;
- if(!p.apiKey.trim()&&!existing)return res.status(400).json({error:"Enter an API key for this provider."});
- let encryptedKey:string;
- try{encryptedKey=p.apiKey.trim()?encryptProviderKey(p.apiKey.trim()):existing!.encrypted_key;}catch{return res.status(503).json({error:"Provider key encryption is not configured on the server."});}
- const id=p.id||randomUUID(),time=now();
- db.prepare("INSERT INTO admin_settings(key,value) VALUES('provider_management_enabled','1') ON CONFLICT(key) DO UPDATE SET value='1'").run();
- if(existing)db.prepare("UPDATE admin_providers SET name=?,base_url=?,model=?,encrypted_key=?,enabled=?,priority=?,updated_at=? WHERE id=?").run(p.name,p.baseUrl.replace(/\/$/,""),p.model,encryptedKey,p.enabled?1:0,p.priority,time,id);
- else db.prepare("INSERT INTO admin_providers(id,name,base_url,model,encrypted_key,enabled,priority,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").run(id,p.name,p.baseUrl.replace(/\/$/,""),p.model,encryptedKey,p.enabled?1:0,p.priority,time,time);
- res.status(existing?200:201).json({id,name:p.name,baseUrl:p.baseUrl,model:p.model,enabled:p.enabled,priority:p.priority,hasKey:true,keyHint:"••••••••"});
-});
-app.delete("/api/admin/providers/:id",(req,res)=>{db.prepare("DELETE FROM admin_providers WHERE id=?").run(req.params.id);res.status(204).end();});
 app.get("/api/export", (req,res)=>{
  const user=db.prepare("SELECT username FROM users WHERE id=?").get(req.userId) as {username:string}|undefined;
  if(!user)return res.status(401).json({error:"Account not found."});
