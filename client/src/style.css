@@ -310,3 +310,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .admin-role.rank-user{background:var(--soft);color:var(--muted)}
 .admin-role.rank-admin{background:color-mix(in srgb,var(--accent) 17%,transparent);color:var(--accent)}
 .admin-actions button:disabled,.admin-rank-select:disabled{opacity:.48;cursor:not-allowed}
+
+.admin-section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.admin-add-key{white-space:nowrap;min-height:36px;padding:8px 13px;font-size:11px}
+.admin-key-input{display:flex;align-items:center;gap:8px}
+.admin-key-input input{flex:1;min-width:0}
+.admin-key-input button{flex-shrink:0}
+.admin-provider-details{display:flex;flex-direction:column;gap:5px;min-width:0}
+.admin-revealed-key{display:block;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font-size:11px;user-select:all}
