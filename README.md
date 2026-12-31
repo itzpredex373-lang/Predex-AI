@@ -71,3 +71,9 @@ The configured administrator bootstrap hash is applied at server startup. Keep t
 ### Account ranks
 
 Every account has one of three ranks: `user`, `vip`, or `admin`. New signups start as `user`. Administrators can change a member's rank from Admin panel → User management. VIP is a recognition/access rank; it does not grant administrative API access. Only `admin` can access administrator routes. The system prevents removing or suspending the last active administrator, and an administrator cannot demote their own account from the panel.
+
+### Browser sessions and API key failover
+
+Login sessions use an HttpOnly, Secure, SameSite=None, Partitioned cookie signed with `SESSION_SECRET`, with a 30-day expiry. The signing secret must be configured in the backend environment and must remain stable across deploys. Sessions no longer depend on transient SQLite session rows. On the first deployment of this change, users must sign in once again because the previous database-backed cookie format is replaced.
+
+Each saved provider-key entry is independently encrypted at rest. Admins can add multiple keys (including multiple entries for the same provider), reveal a stored key from the protected Admin panel, set priority, enable/disable a key, and remove it. Requests try enabled entries in priority order and fall back to the next key if a provider fails before response streaming begins. Once output has started, the server does not switch keys mid-response.
