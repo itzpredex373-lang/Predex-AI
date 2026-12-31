@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/provider-switchboard
 
 permissions:
   contents: read
@@ -31,11 +32,20 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set +x
-          http_code=$(curl --silent --show-error             --output "$RUNNER_TEMP/gemini-response.json"             --write-out "%{http_code}"             --request POST             "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"             --header "Authorization: Bearer $GEMINI_API_KEY"             --header "Content-Type: application/json"             --data '{"model":"gemini-2.5-flash","messages":[{"role":"user","content":"Reply with exactly: PREDEX_API_OK"}],"max_tokens":16}')
+          http_code=$(curl --silent --show-error \
+            --output "$RUNNER_TEMP/gemini-response.json" \
+            --write-out "%{http_code}" \
+            --request POST \
+            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions" \
+            --header "Authorization: Bearer $GEMINI_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{"model":"gemini-3.5-flash-lite","messages":[{"role":"user","content":"Reply with exactly: PREDEX_API_OK"}],"max_tokens":16}')
           if [ "$http_code" != "200" ]; then
-            echo "::error::Gemini API test failed with HTTP $http_code. Check the secret, model access, and quota."
+            echo "::error::Gemini API test failed with HTTP $http_code."
             if command -v jq >/dev/null 2>&1; then
-              jq -r '.error.message // "No error detail returned."' "$RUNNER_TEMP/gemini-response.json"
+              jq -r 'if type == "object" then (.error.message // .message // tostring) elif type == "array" then (map(if type == "string" then . else tostring end) | join("\n")) else tostring end' "$RUNNER_TEMP/gemini-response.json"
+            else
+              head -c 2000 "$RUNNER_TEMP/gemini-response.json"
             fi
             exit 1
           fi

@@ -1,9 +1,9 @@
 name: Predex AI CI
 on:
   push:
-    branches: [main]
+    branches: [main, feature/provider-switchboard, feature/account-isolation, feature/ui-refresh-2026, feature/admin-panel]
   pull_request:
-    branches: [main]
+    branches: [main, feature/provider-switchboard]
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm install
       - run: npm test
       - run: npm run build
