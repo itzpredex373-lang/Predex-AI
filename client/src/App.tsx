@@ -5,7 +5,9 @@ type Upload={id:string;name:string;mimeType:string;size:number;url?:string};
 type Chat={id:string,title:string};type Msg={role:"user"|"assistant";content:string;attachments?:Upload[]};
 const API_BASE=(import.meta.env.VITE_API_BASE_URL||"").replace(/\/$/,"");
 const apiUrl=(path:string)=>API_BASE+path;
-const SESSION_TOKEN_KEY="predex_session_token";\nconst sessionFetch=(path:string,options?:RequestInit)=>{const headers=new Headers(options?.headers||{});const token=localStorage.getItem(SESSION_TOKEN_KEY);if(token)headers.set("Authorization","Bearer "+token);return fetch(apiUrl(path),{credentials:"include",...options,headers});};\nconst api=async(path:string,options?:RequestInit)=>{const headers=new Headers(options?.headers||{});if(!headers.has("Content-Type"))headers.set("Content-Type","application/json");const r=await sessionFetch(path,{...options,headers});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||"Request failed");}return r.status===204?null:r.json();};
+const SESSION_TOKEN_KEY="predex_session_token";
+const sessionFetch=(path:string,options?:RequestInit)=>{const headers=new Headers(options?.headers||{});const token=localStorage.getItem(SESSION_TOKEN_KEY);if(token)headers.set("Authorization","Bearer "+token);return fetch(apiUrl(path),{credentials:"include",...options,headers});};
+const api=async(path:string,options?:RequestInit)=>{const headers=new Headers(options?.headers||{});if(!headers.has("Content-Type"))headers.set("Content-Type","application/json");const r=await sessionFetch(path,{...options,headers});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||"Request failed");}return r.status===204?null:r.json();};
 const sizeLabel=(bytes:number)=>bytes<1024*1024?Math.max(1,Math.round(bytes/1024))+" KB":(bytes/1024/1024).toFixed(1)+" MB";
 const parseAttachments=(raw:string)=>{try{return JSON.parse(raw||"[]") as Upload[]}catch{return []}};
 function AdminPanel({onError,currentUserId}:{onError:(message:string)=>void;currentUserId:string}){
