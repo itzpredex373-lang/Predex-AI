@@ -74,14 +74,26 @@ app.get("/api/admin/users",(_req,res)=>{
  res.json(rows);
 });
 app.patch("/api/admin/users/:id",(req,res)=>{
- const parsed=z.object({banned:z.boolean()}).safeParse(req.body);
- if(!parsed.success)return res.status(400).json({error:"Invalid account status."});
+ const parsed=z.object({banned:z.boolean().optional(),role:z.enum(["user","vip","admin"]).optional()}).refine(value=>value.banned!==undefined||value.role!==undefined).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:"Choose a valid rank or account status."});
  const target=db.prepare("SELECT id,role FROM users WHERE id=?").get(req.params.id) as {id:string;role:string}|undefined;
  if(!target)return res.status(404).json({error:"User not found."});
- if(target.role==="admin")return res.status(403).json({error:"Administrator accounts cannot be suspended here."});
- db.prepare("UPDATE users SET is_banned=? WHERE id=?").run(parsed.data.banned?1:0,target.id);
- if(parsed.data.banned)db.prepare("DELETE FROM sessions WHERE user_id=?").run(target.id);
- res.json({ok:true,banned:parsed.data.banned});
+ if(parsed.data.role&&target.id===req.userId&&parsed.data.role!=="admin")return res.status(403).json({error:"You cannot remove your own administrator rank."});
+ if(parsed.data.role&&target.role==="admin"&&parsed.data.role!=="admin"){
+  const admins=db.prepare("SELECT COUNT(*) AS total FROM users WHERE role='admin' AND is_banned=0").get() as {total:number};
+  if(admins.total<=1)return res.status(403).json({error:"At least one active administrator must remain."});
+ }
+ if(parsed.data.banned!==undefined){
+  if(target.role==="admin"&&parsed.data.banned){
+   const admins=db.prepare("SELECT COUNT(*) AS total FROM users WHERE role='admin' AND is_banned=0").get() as {total:number};
+   if(admins.total<=1)return res.status(403).json({error:"The last active administrator cannot be suspended."});
+  }
+  db.prepare("UPDATE users SET is_banned=? WHERE id=?").run(parsed.data.banned?1:0,target.id);
+  if(parsed.data.banned)db.prepare("DELETE FROM sessions WHERE user_id=?").run(target.id);
+ }
+ if(parsed.data.role)db.prepare("UPDATE users SET role=? WHERE id=?").run(parsed.data.role,target.id);
+ const updated=db.prepare("SELECT role,is_banned AS isBanned FROM users WHERE id=?").get(target.id);
+ res.json({ok:true,...updated});
 });
 app.delete("/api/admin/users/:id",(req,res)=>{
  const target=db.prepare("SELECT id,role FROM users WHERE id=?").get(req.params.id) as {id:string;role:string}|undefined;
