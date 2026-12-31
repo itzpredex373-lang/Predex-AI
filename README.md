@@ -10,7 +10,7 @@ Predex AI is a private, multi-account AI chat workspace with its own Predex Core
 - Export all of your conversations and message history as a JSON file from **My account → Export my chats**.
 - Responsive chat interface with dark/light appearance, animated interactions, searchable settings, and conversation history.
 - Streaming AI responses, message copy, and file/photo attachments (JPEG, PNG, WebP, PDF, DOCX, TXT, Markdown, CSV, JSON, JavaScript/TypeScript, HTML, CSS, Python, XML, and YAML).
-- Passwords are stored as salted scrypt hashes. Sessions use opaque random tokens stored as hashes and secure HTTP-only cookies.
+- Passwords are stored as salted scrypt hashes. Sessions use signed secure HTTP-only cookies.
 - Account-owned data is checked on conversation, memory, upload, and export endpoints.
 
 ## Requirements
@@ -62,18 +62,17 @@ A separately bootstrapped administrator account can open the Admin panel. Config
 
 - `ADMIN_USERNAME`: administrator username.
 - `ADMIN_PASSWORD_HASH`: salted scrypt password hash for the administrator bootstrap credential (never store the plain password here).
-- `ADMIN_ENCRYPTION_KEY`: a private 32-byte hexadecimal key used to encrypt provider API keys at rest.
 
-The Admin panel can review account metadata, suspend or delete ordinary accounts, and manage AI provider endpoints, models, priorities, and API keys. Provider keys are encrypted on the server and are never returned to the browser. Administrators cannot read user conversations, messages, memories, or uploaded files. Admin routes require a valid session and the administrator role.
+The Admin panel can review account metadata, suspend or delete ordinary accounts, and manage account ranks. API key management is intentionally not available in the Admin panel. AI credentials are configured only through the backend host's private environment variables. Administrators cannot read user conversations, messages, memories, uploaded files, or AI credentials. Admin routes require a valid session and the administrator role.
 
-The configured administrator bootstrap hash is applied at server startup. Keep the three administrator environment values private and back them up securely. If the SQLite database is stored on an ephemeral host filesystem, administrator-managed provider records may be lost when that filesystem resets.
+The configured administrator bootstrap hash is applied at server startup. Keep administrator environment values private and back them up securely.
 
 ### Account ranks
 
 Every account has one of three ranks: `user`, `vip`, or `admin`. New signups start as `user`. Administrators can change a member's rank from Admin panel → User management. VIP is a recognition/access rank; it does not grant administrative API access. Only `admin` can access administrator routes. The system prevents removing or suspending the last active administrator, and an administrator cannot demote their own account from the panel.
 
-### Browser sessions and API key failover
+### Browser sessions and provider configuration
 
-Login sessions use an HttpOnly, Secure, SameSite=None, Partitioned cookie signed with `SESSION_SECRET`, with a 30-day expiry. The signing secret must be configured in the backend environment and must remain stable across deploys. Sessions no longer depend on transient SQLite session rows. On the first deployment of this change, users must sign in once again because the previous database-backed cookie format is replaced.
+Login sessions use an HttpOnly, Secure, SameSite=None, Partitioned cookie signed with `SESSION_SECRET`, with a 30-day expiry. The signing secret must be configured in the backend environment and must remain stable across deploys. Account records must live in durable database storage; a signed cookie cannot restore an account that has been lost from an ephemeral database.
 
-Each saved provider-key entry is independently encrypted at rest. Admins can add multiple keys (including multiple entries for the same provider), reveal a stored key from the protected Admin panel, set priority, enable/disable a key, and remove it. Requests try enabled entries in priority order and fall back to the next key if a provider fails before response streaming begins. Once output has started, the server does not switch keys mid-response.
+AI providers and API keys are configured only in the backend host's private environment variables (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or the custom `AI_API_KEY`). The browser and Admin panel never receive plaintext credentials. The application tries configured providers in `AI_PROVIDER_ORDER` sequence when a provider fails before response streaming begins. Once output has started, the server does not switch providers mid-response.
