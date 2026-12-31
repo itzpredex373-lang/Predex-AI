@@ -36,7 +36,7 @@ function readCookie(header:string|undefined,name:string){
 }
 declare global { namespace Express { interface Request { userId?:string } } }
 export function requireAuth(req:Request,res:Response,next:NextFunction){
- const token=req.cookies?.[cookieName]||readCookie(req.headers.cookie,cookieName);
+ const token=readCookie(req.headers.cookie,cookieName);
  if(!token)return res.status(401).json({error:"Please sign in to continue."});
  const session=db.prepare("SELECT user_id AS userId,expires_at AS expiresAt FROM sessions WHERE token_hash=?").get(hash(token)) as {userId:string;expiresAt:string}|undefined;
  if(!session||Date.parse(session.expiresAt)<=Date.now()){
