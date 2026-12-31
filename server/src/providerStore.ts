@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import db from "./db.js";
 import { config, getProviderOrder as getEnvironmentProviders, type ProviderConfig } from "./config.js";
 
@@ -27,3 +27,18 @@ export function getActiveProviders():ProviderConfig[]{
 export function listAdminProviders(){
  return (db.prepare("SELECT id,name,base_url AS baseUrl,model,enabled,priority,encrypted_key AS encryptedKey FROM admin_providers ORDER BY priority ASC,created_at ASC").all() as Array<{id:string;name:string;baseUrl:string;model:string;enabled:number;priority:number;encryptedKey:string}>).map(({encryptedKey,...p})=>({...p,hasKey:true,keyHint:"••••••••"}));
 }
+
+function seedEnvironmentProviders(){
+ const mode=db.prepare("SELECT value FROM admin_settings WHERE key='provider_management_enabled'").get() as {value:string}|undefined;
+ const count=db.prepare("SELECT COUNT(*) AS total FROM admin_providers").get() as {total:number};
+ if(mode?.value==="1"||count.total>0||!config.ADMIN_ENCRYPTION_KEY||!/^[a-f0-9]{64}$/i.test(config.ADMIN_ENCRYPTION_KEY))return;
+ const providers=getEnvironmentProviders();
+ if(!providers.length)return;
+ const time=new Date().toISOString();
+ const seed=db.transaction(()=>{
+  providers.forEach((p,index)=>db.prepare("INSERT INTO admin_providers(id,name,base_url,model,encrypted_key,enabled,priority,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?,?)").run(randomUUID(),p.name,p.baseUrl,p.model,encryptProviderKey(p.apiKey),index,time,time));
+  db.prepare("INSERT INTO admin_settings(key,value) VALUES('provider_management_enabled','1')").run();
+ });
+ seed();
+}
+seedEnvironmentProviders();
