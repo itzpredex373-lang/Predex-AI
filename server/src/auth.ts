@@ -43,5 +43,10 @@ export function requireAuth(req:Request,res:Response,next:NextFunction){
   res.append("Set-Cookie",`${cookieName}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned`);
   return res.status(401).json({error:"Your session expired. Please sign in again."});
  }
- req.userId=session.userId;next();
+ if(session.isBanned){db.prepare("DELETE FROM sessions WHERE token_hash=?").run(hash(token));res.append("Set-Cookie",`${cookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None; Partitioned`);return res.status(403).json({error:"This account has been suspended."});}
+ req.userId=session.userId;req.userRole=session.role;next();
+}
+export function requireAdmin(req:Request,res:Response,next:NextFunction){
+ if(req.userRole!=="admin")return res.status(403).json({error:"Administrator access required."});
+ next();
 }
