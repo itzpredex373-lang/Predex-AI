@@ -99,6 +99,7 @@ app.post("/api/admin/providers",(req,res)=>{
  let encryptedKey:string;
  try{encryptedKey=p.apiKey.trim()?encryptProviderKey(p.apiKey.trim()):existing!.encrypted_key;}catch{return res.status(503).json({error:"Provider key encryption is not configured on the server."});}
  const id=p.id||randomUUID(),time=now();
+ db.prepare("INSERT INTO admin_settings(key,value) VALUES('provider_management_enabled','1') ON CONFLICT(key) DO UPDATE SET value='1'").run();
  if(existing)db.prepare("UPDATE admin_providers SET name=?,base_url=?,model=?,encrypted_key=?,enabled=?,priority=?,updated_at=? WHERE id=?").run(p.name,p.baseUrl.replace(/\/$/,""),p.model,encryptedKey,p.enabled?1:0,p.priority,time,id);
  else db.prepare("INSERT INTO admin_providers(id,name,base_url,model,encrypted_key,enabled,priority,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").run(id,p.name,p.baseUrl.replace(/\/$/,""),p.model,encryptedKey,p.enabled?1:0,p.priority,time,time);
  res.status(existing?200:201).json({id,name:p.name,baseUrl:p.baseUrl,model:p.model,enabled:p.enabled,priority:p.priority,hasKey:true,keyHint:"••••••••"});
