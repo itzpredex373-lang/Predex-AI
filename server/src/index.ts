@@ -92,8 +92,8 @@ app.patch("/api/admin/users/:id",(req,res)=>{
   if(parsed.data.banned)db.prepare("DELETE FROM sessions WHERE user_id=?").run(target.id);
  }
  if(parsed.data.role)db.prepare("UPDATE users SET role=? WHERE id=?").run(parsed.data.role,target.id);
- const updated=db.prepare("SELECT role,is_banned AS isBanned FROM users WHERE id=?").get(target.id);
- res.json({ok:true,...updated});
+ const updated=db.prepare("SELECT role,is_banned AS isBanned FROM users WHERE id=?").get(target.id) as {role:string;isBanned:number}|undefined;
+ res.json({ok:true,role:updated?.role,isBanned:updated?.isBanned});
 });
 app.delete("/api/admin/users/:id",(req,res)=>{
  const target=db.prepare("SELECT id,role FROM users WHERE id=?").get(req.params.id) as {id:string;role:string}|undefined;
