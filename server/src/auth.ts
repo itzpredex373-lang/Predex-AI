@@ -34,7 +34,7 @@ function readCookie(header:string|undefined,name:string){
  const item=header?.split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="));
  return item?decodeURIComponent(item.slice(name.length+1)):"";
 }
-declare global { namespace Express { interface Request { userId?:string } } }
+declare global { namespace Express { interface Request { userId:string } } }
 export function requireAuth(req:Request,res:Response,next:NextFunction){
  const token=readCookie(req.headers.cookie,cookieName);
  if(!token)return res.status(401).json({error:"Please sign in to continue."});
