@@ -21,7 +21,15 @@ CREATE INDEX IF NOT EXISTS uploads_created_idx ON uploads(created_at);
 `);
 const userColumns=db.pragma("table_info(users)") as Array<{name:string}>;
 if(!userColumns.some(column=>column.name==="username"))db.exec("ALTER TABLE users ADD COLUMN username TEXT");
-db.prepare("UPDATE users SET username='user_' || substr(replace(id,'-',''),1,10) WHERE username IS NULL OR username=''").run();
+const legacyUsers=db.prepare("SELECT id,email FROM users WHERE username IS NULL OR username=''").all() as Array<{id:string;email:string}>;
+const usernameExists=db.prepare("SELECT id FROM users WHERE username=?");
+const saveLegacyUsername=db.prepare("UPDATE users SET username=? WHERE id=?");
+for(const user of legacyUsers){
+ const localPart=(user.email.split("@")[0]||"user").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,24)||"user";
+ let username=localPart;
+ if(usernameExists.get(username))username=(localPart.slice(0,17)+"_"+user.id.replace(/-/g,"").slice(0,6)).slice(0,24);
+ saveLegacyUsername.run(username,user.id);
+}
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique ON users(username)");
 for(const table of ["conversations","memories","uploads"]){
  const columns=db.pragma("table_info("+table+")") as Array<{name:string}>;
