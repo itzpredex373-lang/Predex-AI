@@ -25,6 +25,7 @@ export function setSession(res:Response,userId:string){
  const payload=Buffer.from(JSON.stringify({sub:userId,exp:Date.now()+SESSION_MS,jti:randomBytes(16).toString("hex")})).toString("base64url");
  const token=payload+"."+sign(payload);
  res.append("Set-Cookie",`${cookieName}=${token}; Path=/; Max-Age=${SESSION_DAYS*24*60*60}; Expires=${new Date(Date.now()+SESSION_MS).toUTCString()}; HttpOnly; Secure; SameSite=None; Partitioned`);
+ return token;
 }
 export function clearSession(_req:Request,res:Response){
  res.append("Set-Cookie",`${cookieName}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned`);
@@ -48,7 +49,11 @@ function readSession(token:string){
 declare global { namespace Express { interface Request { userId:string; userRole:string } } }
 export function requireAuth(req:Request,res:Response,next:NextFunction){
  let userId:string|null=null;
- try{userId=readSession(readCookie(req.headers.cookie,cookieName));}catch{/* Session secret is unavailable. */}
+ try{
+  const authorization=req.headers.authorization||"";
+  const bearer=authorization.startsWith("Bearer ")?authorization.slice(7).trim():"";
+  userId=readSession(bearer)||readSession(readCookie(req.headers.cookie,cookieName));
+ }catch{/* Session secret is unavailable. */}
  if(!userId){
   res.append("Set-Cookie",`${cookieName}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned`);
   return res.status(401).json({error:"Your session expired. Please sign in again."});

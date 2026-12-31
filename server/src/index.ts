@@ -47,14 +47,14 @@ app.post("/api/auth/signup",async(req,res)=>{
  const id=randomUUID(),createdAt=now(),passwordHash=await hashPassword(parsed.data.password),internalEmail=username+"@accounts.predex.invalid";
  const displayName=username;
  db.prepare("INSERT INTO users(id,email,password_hash,display_name,created_at,username) VALUES(?,?,?,?,?,?)").run(id,internalEmail,passwordHash,displayName,createdAt,username);
- setSession(res,id);res.status(201).json({user:{id,username,displayName}});
+ const sessionToken=setSession(res,id);res.status(201).json({user:{id,username,displayName},sessionToken});
 });
 app.post("/api/auth/login",async(req,res)=>{
  const parsed=z.object({username:z.string().trim().min(3).max(24),password:z.string().min(1).max(128)}).safeParse(req.body);
  if(!parsed.success)return res.status(400).json({error:"Enter your username and password."});
  const user=db.prepare("SELECT id,username,password_hash AS passwordHash,display_name AS displayName,role,is_banned AS isBanned FROM users WHERE username=?").get(parsed.data.username.toLowerCase()) as {id:string;username:string;passwordHash:string;displayName:string;role:string;isBanned:number}|undefined;
  if(!user||user.isBanned||!(await verifyPassword(parsed.data.password,user.passwordHash)))return res.status(401).json({error:"Username or password is incorrect."});
- setSession(res,user.id);res.json({user:{id:user.id,username:user.username,displayName:user.displayName,role:user.role}});
+ const sessionToken=setSession(res,user.id);res.json({user:{id:user.id,username:user.username,displayName:user.displayName,role:user.role},sessionToken});
 });
 app.post("/api/auth/logout",(req,res)=>{clearSession(req,res);res.status(204).end();});
 app.use("/api",requireAuth);
