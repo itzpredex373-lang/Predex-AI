@@ -13,10 +13,11 @@ import { config,providerReady,getProviderOrder } from "./config.js";
 import { buildMessages,validateHistory,type ChatMessage } from "./brain.js";
 import { streamCompletion } from "./provider.js";
 import { z } from "zod";
+import { hashPassword,verifyPassword,setSession,clearSession,requireAuth } from "./auth.js";
 
 const app=express();
 app.use(helmet());
-app.use(cors({origin:config.CLIENT_ORIGIN}));
+app.use(cors({origin:config.CLIENT_ORIGIN,credentials:true}));
 app.use(express.json({limit:"256kb"}));
 app.use("/api",rateLimit({windowMs:60_000,limit:30,standardHeaders:true,legacyHeaders:false}));
 const now=()=>new Date().toISOString();
@@ -35,31 +36,55 @@ function validateFile(buffer:Buffer,ext:string){
   return !buffer.includes(0);
 }
 app.get("/api/health",(_req,res)=>res.json({ok:true,providerReady,providers:getProviderOrder().map(p=>p.name),product:"Predex AI"}));
+app.use("/api",(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&req.headers.origin!==config.CLIENT_ORIGIN)return res.status(403).json({error:"Request origin not allowed."});next();});
+app.post("/api/auth/signup",async(req,res)=>{
+ const parsed=z.object({email:z.string().trim().email().max(254),password:z.string().min(10).max(128),displayName:z.string().trim().min(1).max(40)}).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:"Enter a valid email, a password with at least 10 characters, and a display name."});
+ const email=parsed.data.email.toLowerCase();
+ if(db.prepare("SELECT id FROM users WHERE email=?").get(email))return res.status(409).json({error:"An account with this email already exists."});
+ const id=randomUUID(),createdAt=now(),passwordHash=await hashPassword(parsed.data.password);
+ db.prepare("INSERT INTO users(id,email,password_hash,display_name,created_at) VALUES(?,?,?,?,?)").run(id,email,passwordHash,parsed.data.displayName,createdAt);
+ setSession(res,id);res.status(201).json({user:{id,email,displayName:parsed.data.displayName}});
+});
+app.post("/api/auth/login",async(req,res)=>{
+ const parsed=z.object({email:z.string().trim().email().max(254),password:z.string().min(1).max(128)}).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:"Enter your email and password."});
+ const user=db.prepare("SELECT id,email,password_hash AS passwordHash,display_name AS displayName FROM users WHERE email=?").get(parsed.data.email.toLowerCase()) as {id:string;email:string;passwordHash:string;displayName:string}|undefined;
+ if(!user||!(await verifyPassword(parsed.data.password,user.passwordHash)))return res.status(401).json({error:"Email or password is incorrect."});
+ setSession(res,user.id);res.json({user:{id:user.id,email:user.email,displayName:user.displayName}});
+});
+app.post("/api/auth/logout",(req,res)=>{clearSession(req,res);res.status(204).end();});
+app.use("/api",requireAuth);
+app.get("/api/auth/me",(req,res)=>{
+ const user=db.prepare("SELECT id,email,display_name AS displayName FROM users WHERE id=?").get(req.userId);
+ if(!user)return res.status(401).json({error:"Account not found. Please sign in again."});
+ res.json({user});
+});
 app.get("/api/conversations",(_req,res)=>{
-  const rows=db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM conversations ORDER BY updated_at DESC LIMIT 100").all();
+  const rows=db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM conversations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100").all(_req.userId);
   res.json(rows);
 });
 app.post("/api/conversations",(_req,res)=>{
   const id=randomUUID(),time=now();
-  db.prepare("INSERT INTO conversations(id,title,created_at,updated_at) VALUES(?,?,?,?)").run(id,"New chat",time,time);
+  db.prepare("INSERT INTO conversations(id,title,created_at,updated_at,owner_id) VALUES(?,?,?,?,?)").run(id,"New chat",time,time,_req.userId);
   res.status(201).json({id,title:"New chat",createdAt:time,updatedAt:time});
 });
 app.get("/api/conversations/:id/messages",(req,res)=>{
-  const exists=db.prepare("SELECT id FROM conversations WHERE id=?").get(req.params.id);
+  const exists=db.prepare("SELECT id FROM conversations WHERE id=? AND owner_id=?").get(req.params.id,req.userId);
   if(!exists)return res.status(404).json({error:"Conversation not found."});
   res.json(db.prepare("SELECT id,role,content,created_at AS createdAt,attachments_json AS attachments FROM messages WHERE conversation_id=? ORDER BY created_at").all(req.params.id));
 });
 app.delete("/api/conversations/:id",(req,res)=>{
-  db.prepare("DELETE FROM conversations WHERE id=?").run(req.params.id);res.status(204).end();
+  db.prepare("DELETE FROM conversations WHERE id=? AND owner_id=?").run(req.params.id,req.userId);res.status(204).end();
 });
-app.get("/api/memories",(_req,res)=>res.json(db.prepare("SELECT id,content,created_at AS createdAt FROM memories ORDER BY created_at DESC").all()));
+app.get("/api/memories",(req,res)=>res.json(db.prepare("SELECT id,content,created_at AS createdAt FROM memories WHERE owner_id=? ORDER BY created_at DESC").all(req.userId)));
 app.post("/api/memories",(req,res)=>{
   const parsed=z.object({content:z.string().trim().min(1).max(1000),consent:z.literal(true)}).safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:"Explicit consent is required to save a memory."});
-  const id=randomUUID();db.prepare("INSERT INTO memories(id,content,created_at) VALUES(?,?,?)").run(id,parsed.data.content,now());
+  const id=randomUUID();db.prepare("INSERT INTO memories(id,content,created_at,owner_id) VALUES(?,?,?,?)").run(id,parsed.data.content,now(),req.userId);
   res.status(201).json({id,content:parsed.data.content});
 });
-app.delete("/api/memories/:id",(req,res)=>{db.prepare("DELETE FROM memories WHERE id=?").run(req.params.id);res.status(204).end();});
+app.delete("/api/memories/:id",(req,res)=>{db.prepare("DELETE FROM memories WHERE id=? AND owner_id=?").run(req.params.id,req.userId);res.status(204).end();});
 
 app.post("/api/uploads",uploader.array("files",5),async(req,res)=>{
   const files=(req.files||[]) as Express.Multer.File[];
@@ -86,7 +111,7 @@ app.post("/api/uploads",uploader.array("files",5),async(req,res)=>{
       await fs.writeFile(path.join(uploadRoot,storedName),file.buffer,{flag:"wx"});
       saved.push(storedName);
       const originalName=path.basename(file.originalname).replace(/[\r\n]/g,"_").slice(0,180);
-      db.prepare("INSERT INTO uploads(id,original_name,stored_name,mime_type,size_bytes,extracted_text,created_at) VALUES(?,?,?,?,?,?,?)").run(id,originalName,storedName,mime,file.size,extracted,createdAt);
+      db.prepare("INSERT INTO uploads(id,original_name,stored_name,mime_type,size_bytes,extracted_text,created_at,owner_id) VALUES(?,?,?,?,?,?,?,?)").run(id,originalName,storedName,mime,file.size,extracted,createdAt,req.userId);
       result.push({id,name:originalName,mimeType:mime,size:file.size,url:imageTypes[ext]?("/api/uploads/"+id):undefined});
     }
     res.status(201).json(result);
@@ -96,7 +121,7 @@ app.post("/api/uploads",uploader.array("files",5),async(req,res)=>{
   }
 });
 app.get("/api/uploads/:id",async(req,res)=>{
-  const file=db.prepare("SELECT stored_name,mime_type,original_name FROM uploads WHERE id=?").get(req.params.id) as {stored_name:string;mime_type:string;original_name:string}|undefined;
+  const file=db.prepare("SELECT stored_name,mime_type,original_name FROM uploads WHERE id=? AND owner_id=?").get(req.params.id,req.userId) as {stored_name:string;mime_type:string;original_name:string}|undefined;
   if(!file)return res.status(404).json({error:"File not found."});
   const inline=file.mime_type.startsWith("image/");
   res.setHeader("Content-Type",file.mime_type);
@@ -105,9 +130,9 @@ app.get("/api/uploads/:id",async(req,res)=>{
   res.sendFile(path.join(uploadRoot,file.stored_name));
 });
 app.delete("/api/uploads/:id",async(req,res)=>{
-  const file=db.prepare("SELECT stored_name FROM uploads WHERE id=?").get(req.params.id) as {stored_name:string}|undefined;
+  const file=db.prepare("SELECT stored_name FROM uploads WHERE id=? AND owner_id=?").get(req.params.id,req.userId) as {stored_name:string}|undefined;
   if(!file)return res.status(204).end();
-  db.prepare("DELETE FROM uploads WHERE id=?").run(req.params.id);
+  db.prepare("DELETE FROM uploads WHERE id=? AND owner_id=?").run(req.params.id,req.userId);
   await fs.unlink(path.join(uploadRoot,file.stored_name)).catch(()=>{});
   res.status(204).end();
 });
@@ -115,13 +140,13 @@ app.delete("/api/uploads/:id",async(req,res)=>{
 app.post("/api/chat",async(req,res)=>{
   const parsed=z.object({conversationId:z.string().uuid(),messages:z.array(z.any()).min(1).max(40),attachments:z.array(z.string().uuid()).max(5).optional().default([])}).safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:"Invalid chat request."});
-  const conversation=db.prepare("SELECT id FROM conversations WHERE id=?").get(parsed.data.conversationId);
+  const conversation=db.prepare("SELECT id FROM conversations WHERE id=? AND owner_id=?").get(parsed.data.conversationId,req.userId);
   if(!conversation)return res.status(404).json({error:"Conversation not found."});
   let history:ChatMessage[];
   try{history=validateHistory(parsed.data.messages);}catch(e){return res.status(400).json({error:(e as Error).message});}
   if(history.at(-1)?.role!=="user")return res.status(400).json({error:"The latest message must be from the user."});
   if(!providerReady)return res.status(503).json({error:"Predex AI is ready, but its AI provider is not configured yet. Add your API settings to .env."});
-  const attached=parsed.data.attachments.map(id=>db.prepare("SELECT * FROM uploads WHERE id=?").get(id) as any).filter(Boolean);
+  const attached=parsed.data.attachments.map(id=>db.prepare("SELECT * FROM uploads WHERE id=? AND owner_id=?").get(id,req.userId) as any).filter(Boolean);
   if(attached.length!==parsed.data.attachments.length)return res.status(400).json({error:"One or more attached files are no longer available. Please attach them again."});
   const totalBytes=attached.reduce((sum:number,f:any)=>sum+f.size_bytes,0);
   if(totalBytes>20*1024*1024)return res.status(413).json({error:"Attachments together must be 20 MB or smaller."});
@@ -134,7 +159,7 @@ app.post("/api/chat",async(req,res)=>{
   const send=(data:unknown)=>res.write("data: "+JSON.stringify(data)+"\n\n");
   let answer="";
   try{
-    const memories=db.prepare("SELECT content FROM memories ORDER BY created_at DESC LIMIT 20").all().map((m:any)=>m.content as string);
+    const memories=db.prepare("SELECT content FROM memories WHERE owner_id=? ORDER BY created_at DESC LIMIT 20").all(req.userId).map((m:any)=>m.content as string);
     const providerMessages=buildMessages(history,memories);
     if(attached.length){
       const last=providerMessages[providerMessages.length-1];
