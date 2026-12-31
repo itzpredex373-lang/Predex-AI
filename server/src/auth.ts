@@ -33,11 +33,11 @@ function readCookie(header:string|undefined,name:string){
  const item=header?.split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="));
  return item?decodeURIComponent(item.slice(name.length+1)):"";
 }
-declare global { namespace Express { interface Request { userId:string } } }
+declare global { namespace Express { interface Request { userId:string; userRole:string } } }
 export function requireAuth(req:Request,res:Response,next:NextFunction){
  const token=readCookie(req.headers.cookie,cookieName);
  if(!token)return res.status(401).json({error:"Please sign in to continue."});
- const session=db.prepare("SELECT user_id AS userId,expires_at AS expiresAt FROM sessions WHERE token_hash=?").get(hash(token)) as {userId:string;expiresAt:string}|undefined;
+ const session=db.prepare("SELECT s.user_id AS userId,s.expires_at AS expiresAt,u.role AS role,u.is_banned AS isBanned FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").get(hash(token)) as {userId:string;expiresAt:string;role:string;isBanned:number}|undefined;
  if(!session||Date.parse(session.expiresAt)<=Date.now()){
   if(session)db.prepare("DELETE FROM sessions WHERE token_hash=?").run(hash(token));
   res.append("Set-Cookie",`${cookieName}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned`);
