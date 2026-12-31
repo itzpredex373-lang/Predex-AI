@@ -9,7 +9,7 @@ export const db=new Database(dbPath);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 db.exec(`
-CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,display_name TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,display_name TEXT NOT NULL,created_at TEXT NOT NULL,username TEXT);
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT 'New chat',created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS memories(id TEXT PRIMARY KEY,content TEXT NOT NULL,cr
 CREATE TABLE IF NOT EXISTS uploads(id TEXT PRIMARY KEY,original_name TEXT NOT NULL,stored_name TEXT NOT NULL UNIQUE,mime_type TEXT NOT NULL,size_bytes INTEGER NOT NULL,extracted_text TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS uploads_created_idx ON uploads(created_at);
 `);
+const userColumns=db.pragma("table_info(users)") as Array<{name:string}>;
+if(!userColumns.some(column=>column.name==="username"))db.exec("ALTER TABLE users ADD COLUMN username TEXT");
+db.prepare("UPDATE users SET username='user_' || substr(replace(id,'-',''),1,10) WHERE username IS NULL OR username=''").run();
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique ON users(username)");
 for(const table of ["conversations","memories","uploads"]){
  const columns=db.pragma("table_info("+table+")") as Array<{name:string}>;
  if(!columns.some(column=>column.name==="owner_id"))db.exec("ALTER TABLE "+table+" ADD COLUMN owner_id TEXT REFERENCES users(id) ON DELETE CASCADE");
