@@ -9,6 +9,7 @@ dotenv.config({ path: process.env.ENV_FILE || path.join(projectRoot, ".env") });
 const schema=z.object({
   PORT:z.coerce.number().int().positive().default(8787),
   CLIENT_ORIGIN:z.string().default("http://localhost:5173"),
+  CLIENT_ORIGINS:z.string().default(""),
   DATABASE_PATH:z.string().default("./data/predex.sqlite"),
   UPLOAD_DIR:z.string().default("./data/uploads"),
   MAX_UPLOAD_MB:z.coerce.number().int().min(1).max(25).default(15),
