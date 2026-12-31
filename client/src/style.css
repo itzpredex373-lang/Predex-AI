@@ -132,3 +132,77 @@ button{cursor:pointer}
 .logout-action{font-size:11px}
 @keyframes auth-in{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:480px){.auth-screen{padding:16px}.auth-card{padding:25px 20px;border-radius:18px}.auth-card h1{font-size:25px}}
+
+
+/* Polished workspace refresh */
+.app{background:radial-gradient(ellipse at 72% -15%,rgba(119,101,237,.10),transparent 42%),var(--bg);--surface-glass:color-mix(in srgb,var(--panel) 88%,transparent)}
+.sidebar{background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--panel) 94%,var(--accent)));backdrop-filter:blur(18px)}
+.brand{height:48px;font-size:19px}
+.brand-mark{width:34px;height:34px;border-radius:11px;box-shadow:0 5px 22px #7765ed55}
+.new-chat{height:45px;border-radius:12px;transition:transform .18s,border-color .18s,background .18s}
+.new-chat:hover{transform:translateY(-1px);background:color-mix(in srgb,var(--soft) 75%,var(--panel))}
+.chat-item{transition:background .16s,transform .16s}
+.chat-item:hover{transform:translateX(2px)}
+.chat-item.selected{box-shadow:inset 2px 0 var(--accent)}
+.delete-chat{transition:opacity .15s,color .15s}
+.delete-chat:hover{color:#f17e8b}
+.profile{margin-top:8px;padding:13px 9px 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.topbar{height:66px;min-height:66px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(18px)}
+.top-title{font-size:14px;letter-spacing:-.2px}
+.model-tag{border-radius:999px;background:var(--soft);border-color:transparent;color:var(--accent);padding:5px 9px}
+.icon-btn{transition:background .16s,color .16s,transform .16s}
+.icon-btn:active,.send-btn:active,.primary:active{transform:scale(.96)}
+.welcome{padding-top:clamp(75px,14vh,145px)}
+.welcome-icon{width:60px;height:60px;border-radius:19px;box-shadow:0 10px 35px #7765ed44;animation:float-glow 4s ease-in-out infinite}
+.welcome h1{font-size:clamp(35px,5.2vw,54px);letter-spacing:-2.4px}
+.welcome>p{font-size:14px}
+.suggestions button{position:relative;overflow:hidden;min-height:66px;padding:14px;border-radius:14px;background:linear-gradient(145deg,var(--panel),color-mix(in srgb,var(--panel) 80%,var(--accent)));transition:transform .2s,border-color .2s,box-shadow .2s}
+.suggestions button:hover{transform:translateY(-3px);box-shadow:0 12px 28px #0002}
+.messages{padding-top:42px}
+.message{animation:message-in .24s ease both}
+.message-avatar{width:34px;height:34px;border-radius:11px}
+.message-body{padding:5px 0}
+.message-name{font-size:12px}
+.markdown{font-size:14px;line-height:1.82}
+.markdown blockquote{margin:14px 0;padding:4px 0 4px 14px;border-left:3px solid var(--accent);color:var(--muted)}
+.markdown ul,.markdown ol{padding-left:24px}
+.markdown li{margin:5px 0}
+.markdown hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+.markdown table{display:block;width:max-content;max-width:100%;overflow-x:auto;border-collapse:separate;border-spacing:0;margin:16px 0 22px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:12px;line-height:1.55;white-space:normal}
+.markdown thead{background:var(--panel2)}
+.markdown th{font-weight:700;color:var(--text);text-align:left;background:var(--panel2)}
+.markdown th,.markdown td{min-width:105px;max-width:320px;padding:11px 14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);vertical-align:top}
+.markdown th:last-child,.markdown td:last-child{border-right:0}
+.markdown tbody tr:last-child td{border-bottom:0}
+.markdown tbody tr:nth-child(even){background:color-mix(in srgb,var(--panel2) 45%,transparent)}
+.markdown tbody tr:hover{background:var(--soft)}
+.markdown pre{border-radius:13px;box-shadow:inset 0 1px #ffffff08}
+.composer-wrap{padding-bottom:22px}
+.composer{gap:10px;padding:11px 12px;border-radius:18px;background:color-mix(in srgb,var(--panel) 94%,var(--accent));box-shadow:0 12px 38px #0002;transition:border-color .2s,box-shadow .2s}
+.composer:focus-within{box-shadow:0 0 0 3px var(--soft),0 14px 40px #0002}
+.composer textarea{font-size:14px}
+.attach-btn,.send-btn{width:38px;height:38px;border-radius:11px;transition:transform .16s,filter .16s,background .16s}
+.send-btn{box-shadow:0 4px 14px #7765ed44}
+.send-btn:not(:disabled):hover{filter:brightness(1.15);transform:translateY(-1px)}
+.disclaimer{padding-top:11px}
+.settings-page{width:min(820px,calc(100% - 44px));padding-top:42px}
+.settings-head{padding:0 2px 20px;border-bottom:1px solid var(--line)}
+.settings-head h1{font-size:32px;letter-spacing:-1.2px}
+.setting-card{position:relative;margin:16px 0;padding:23px;border-radius:16px;background:linear-gradient(145deg,var(--panel),color-mix(in srgb,var(--panel) 92%,var(--accent)));box-shadow:0 8px 26px #0000000a;transition:border-color .18s,transform .18s}
+.setting-card:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.setting-title{gap:14px}
+.setting-title>svg{width:36px;height:36px;padding:9px;border-radius:11px;background:var(--soft)}
+.setting-title b{font-size:14px}
+.setting-title p{margin-top:4px;line-height:1.5}
+.env-block{border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.memory-form input{min-height:42px;border-radius:10px}
+.primary,.secondary{min-height:40px;border-radius:10px;transition:filter .16s,transform .16s}
+.primary:hover,.secondary:hover{filter:brightness(1.08)}
+.memory-row{padding:12px 2px;font-size:12px}
+.auth-card{backdrop-filter:blur(18px);background:color-mix(in srgb,var(--panel) 94%,transparent)}
+.auth-card .welcome-icon{animation:float-glow 4s ease-in-out infinite}
+@keyframes message-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes float-glow{0%,100%{transform:translateY(0);box-shadow:0 9px 26px #7765ed38}50%{transform:translateY(-4px);box-shadow:0 14px 34px #7765ed60}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(max-width:760px){.topbar{height:59px;min-height:59px}.welcome{padding-top:clamp(60px,11vh,100px)}.welcome h1{font-size:clamp(34px,9vw,44px)}.messages{padding-top:26px}.settings-page{width:calc(100% - 28px);padding-top:26px}.setting-card{padding:17px}.markdown table{font-size:11px}.markdown th,.markdown td{min-width:95px;padding:9px 11px}}
+@media(max-width:420px){.model-tag{display:none}.topbar{padding:0 10px}.welcome>p{font-size:13px}.composer{padding:8px}.disclaimer{line-height:1.5}}
