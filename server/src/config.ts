@@ -37,7 +37,9 @@ const configured:Record<ProviderName,ProviderConfig>={
   custom:{name:"custom",baseUrl:config.AI_BASE_URL||"",apiKey:config.AI_API_KEY,model:config.AI_MODEL}
 };
 export function getProviderOrder():ProviderConfig[]{
-  const order=config.AI_PROVIDER_ORDER.split(",").map(v=>v.trim().toLowerCase()).filter(Boolean) as ProviderName[];
-  return [...new Set([...order,"custom"])].map(name=>configured[name]).filter(p=>Boolean(p.baseUrl&&p.apiKey&&p.model));
+  const allowed=new Set<ProviderName>(["gemini","groq","openrouter","custom"]);
+  const order=config.AI_PROVIDER_ORDER.split(",").map(v=>v.trim().toLowerCase()).filter((v):v is ProviderName=>allowed.has(v as ProviderName));
+  const names=[...new Set<ProviderName>([...order,"custom"])];
+  return names.map(name=>configured[name]).filter(p=>Boolean(p.baseUrl&&p.apiKey&&p.model));
 }
 export const providerReady=getProviderOrder().length>0;
