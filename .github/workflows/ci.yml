@@ -1,9 +1,9 @@
 name: Predex AI CI
 on:
   push:
-    branches: [main, feature/provider-switchboard, feature/account-isolation, feature/ui-refresh-2026]
+    branches: [main, feature/provider-switchboard, feature/account-isolation, feature/ui-refresh-2026, feature/admin-panel]
   pull_request:
-    branches: [main]
+    branches: [main, feature/provider-switchboard]
 jobs:
   verify:
     runs-on: ubuntu-latest

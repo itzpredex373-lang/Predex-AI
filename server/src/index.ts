@@ -9,11 +9,12 @@ import multer from "multer";
 import pdfParse from "pdf-parse";
 import mammoth from "mammoth";
 import db from "./db.js";
-import { config,providerReady,getProviderOrder } from "./config.js";
+import { config } from "./config.js";
 import { buildMessages,validateHistory,type ChatMessage } from "./brain.js";
 import { streamCompletion } from "./provider.js";
 import { z } from "zod";
-import { hashPassword,verifyPassword,setSession,clearSession,requireAuth } from "./auth.js";
+import { hashPassword,verifyPassword,setSession,clearSession,requireAuth,requireAdmin } from "./auth.js";
+import { encryptProviderKey,listAdminProviders,getActiveProviders } from "./providerStore.js";
 
 const allowedOrigins=[config.CLIENT_ORIGIN,...config.CLIENT_ORIGINS.split(",")].map(value=>value.trim()).filter(Boolean);
 const app=express();
@@ -36,7 +37,7 @@ function validateFile(buffer:Buffer,ext:string){
   if(ext===".docx")return buffer[0]===0x50&&buffer[1]===0x4b;
   return !buffer.includes(0);
 }
-app.get("/api/health",(_req,res)=>res.json({ok:true,providerReady,providers:getProviderOrder().map(p=>p.name),product:"Predex AI"}));
+app.get("/api/health",(_req,res)=>{const providers=getActiveProviders();res.json({ok:true,providerReady:providers.length>0,providers:providers.map(p=>p.name),product:"Predex AI"});});
 app.use("/api",(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&(!req.headers.origin||!allowedOrigins.includes(req.headers.origin)))return res.status(403).json({error:"Request origin not allowed."});next();});
 app.post("/api/auth/signup",async(req,res)=>{
  const parsed=z.object({username:z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/),password:z.string().min(10).max(128),confirmPassword:z.string().min(10).max(128)}).refine(v=>v.password===v.confirmPassword,{path:["confirmPassword"],message:"Passwords do not match."}).safeParse(req.body);
@@ -51,17 +52,59 @@ app.post("/api/auth/signup",async(req,res)=>{
 app.post("/api/auth/login",async(req,res)=>{
  const parsed=z.object({username:z.string().trim().min(3).max(24),password:z.string().min(1).max(128)}).safeParse(req.body);
  if(!parsed.success)return res.status(400).json({error:"Enter your username and password."});
- const user=db.prepare("SELECT id,username,password_hash AS passwordHash,display_name AS displayName FROM users WHERE username=?").get(parsed.data.username.toLowerCase()) as {id:string;username:string;passwordHash:string;displayName:string}|undefined;
- if(!user||!(await verifyPassword(parsed.data.password,user.passwordHash)))return res.status(401).json({error:"Username or password is incorrect."});
- setSession(res,user.id);res.json({user:{id:user.id,username:user.username,displayName:user.displayName}});
+ const user=db.prepare("SELECT id,username,password_hash AS passwordHash,display_name AS displayName,role,is_banned AS isBanned FROM users WHERE username=?").get(parsed.data.username.toLowerCase()) as {id:string;username:string;passwordHash:string;displayName:string;role:string;isBanned:number}|undefined;
+ if(!user||user.isBanned||!(await verifyPassword(parsed.data.password,user.passwordHash)))return res.status(401).json({error:"Username or password is incorrect."});
+ setSession(res,user.id);res.json({user:{id:user.id,username:user.username,displayName:user.displayName,role:user.role}});
 });
 app.post("/api/auth/logout",(req,res)=>{clearSession(req,res);res.status(204).end();});
 app.use("/api",requireAuth);
 app.get("/api/auth/me",(req,res)=>{
- const user=db.prepare("SELECT id,username,display_name AS displayName FROM users WHERE id=?").get(req.userId);
+ const user=db.prepare("SELECT id,username,display_name AS displayName,role FROM users WHERE id=?").get(req.userId);
  if(!user)return res.status(401).json({error:"Account not found. Please sign in again."});
- res.json({user});
+ res.json({user:{...user,role:req.userRole}});
 });
+app.use("/api/admin",requireAdmin);
+app.get("/api/admin/overview",(_req,res)=>{
+ const users=db.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN is_banned=1 THEN 1 ELSE 0 END) AS banned FROM users").get();
+ const chats=db.prepare("SELECT COUNT(*) AS total FROM conversations").get();
+ res.json({users,chats,providers:listAdminProviders().length});
+});
+app.get("/api/admin/users",(_req,res)=>{
+ const rows=db.prepare("SELECT u.id,u.username,u.display_name AS displayName,u.created_at AS createdAt,u.role,u.is_banned AS isBanned,(SELECT COUNT(*) FROM conversations c WHERE c.owner_id=u.id) AS chatCount FROM users u ORDER BY u.created_at DESC LIMIT 300").all();
+ res.json(rows);
+});
+app.patch("/api/admin/users/:id",(req,res)=>{
+ const parsed=z.object({banned:z.boolean()}).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:"Invalid account status."});
+ const target=db.prepare("SELECT id,role FROM users WHERE id=?").get(req.params.id) as {id:string;role:string}|undefined;
+ if(!target)return res.status(404).json({error:"User not found."});
+ if(target.role==="admin")return res.status(403).json({error:"Administrator accounts cannot be suspended here."});
+ db.prepare("UPDATE users SET is_banned=? WHERE id=?").run(parsed.data.banned?1:0,target.id);
+ if(parsed.data.banned)db.prepare("DELETE FROM sessions WHERE user_id=?").run(target.id);
+ res.json({ok:true,banned:parsed.data.banned});
+});
+app.delete("/api/admin/users/:id",(req,res)=>{
+ const target=db.prepare("SELECT id,role FROM users WHERE id=?").get(req.params.id) as {id:string;role:string}|undefined;
+ if(!target)return res.status(404).json({error:"User not found."});
+ if(target.role==="admin")return res.status(403).json({error:"Administrator accounts cannot be deleted here."});
+ db.prepare("DELETE FROM users WHERE id=?").run(target.id);
+ res.status(204).end();
+});
+app.get("/api/admin/providers",(_req,res)=>res.json(listAdminProviders()));
+app.post("/api/admin/providers",(req,res)=>{
+ const parsed=z.object({id:z.string().uuid().optional(),name:z.string().trim().min(2).max(40).regex(/^[a-zA-Z0-9_-]+$/),baseUrl:z.string().url(),model:z.string().trim().min(1).max(160),apiKey:z.string().max(500).optional().default(""),enabled:z.boolean().default(true),priority:z.number().int().min(0).max(1000).default(100)}).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:parsed.error.issues[0]?.message||"Invalid provider settings."});
+ const p=parsed.data,existing=p.id?db.prepare("SELECT encrypted_key FROM admin_providers WHERE id=?").get(p.id) as {encrypted_key:string}|undefined:undefined;
+ if(!p.apiKey.trim()&&!existing)return res.status(400).json({error:"Enter an API key for this provider."});
+ let encryptedKey:string;
+ try{encryptedKey=p.apiKey.trim()?encryptProviderKey(p.apiKey.trim()):existing!.encrypted_key;}catch{return res.status(503).json({error:"Provider key encryption is not configured on the server."});}
+ const id=p.id||randomUUID(),time=now();
+ db.prepare("INSERT INTO admin_settings(key,value) VALUES('provider_management_enabled','1') ON CONFLICT(key) DO UPDATE SET value='1'").run();
+ if(existing)db.prepare("UPDATE admin_providers SET name=?,base_url=?,model=?,encrypted_key=?,enabled=?,priority=?,updated_at=? WHERE id=?").run(p.name,p.baseUrl.replace(/\/$/,""),p.model,encryptedKey,p.enabled?1:0,p.priority,time,id);
+ else db.prepare("INSERT INTO admin_providers(id,name,base_url,model,encrypted_key,enabled,priority,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").run(id,p.name,p.baseUrl.replace(/\/$/,""),p.model,encryptedKey,p.enabled?1:0,p.priority,time,time);
+ res.status(existing?200:201).json({id,name:p.name,baseUrl:p.baseUrl,model:p.model,enabled:p.enabled,priority:p.priority,hasKey:true,keyHint:"••••••••"});
+});
+app.delete("/api/admin/providers/:id",(req,res)=>{db.prepare("DELETE FROM admin_providers WHERE id=?").run(req.params.id);res.status(204).end();});
 app.get("/api/export", (req,res)=>{
  const user=db.prepare("SELECT username FROM users WHERE id=?").get(req.userId) as {username:string}|undefined;
  if(!user)return res.status(401).json({error:"Account not found."});
@@ -157,7 +200,7 @@ app.post("/api/chat",async(req,res)=>{
   let history:ChatMessage[];
   try{history=validateHistory(parsed.data.messages);}catch(e){return res.status(400).json({error:(e as Error).message});}
   if(history.at(-1)?.role!=="user")return res.status(400).json({error:"The latest message must be from the user."});
-  if(!providerReady)return res.status(503).json({error:"Predex AI is ready, but its AI provider is not configured yet. Add your API settings to .env."});
+  if(!getActiveProviders().length)return res.status(503).json({error:"Predex AI is ready, but its AI provider is not configured yet. Add your API settings to .env."});
   const attached=parsed.data.attachments.map(id=>db.prepare("SELECT * FROM uploads WHERE id=? AND owner_id=?").get(id,req.userId) as any).filter(Boolean);
   if(attached.length!==parsed.data.attachments.length)return res.status(400).json({error:"One or more attached files are no longer available. Please attach them again."});
   const totalBytes=attached.reduce((sum:number,f:any)=>sum+f.size_bytes,0);

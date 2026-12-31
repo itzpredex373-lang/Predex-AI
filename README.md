@@ -55,3 +55,15 @@ Original uploads are stored in the configured uploads folder. The database store
 Deploy the frontend and Express API separately. Set the frontend API base URL to the backend HTTPS origin, and configure the backend CORS allowlist for the exact frontend origins. Keep database files, uploads, and all private credentials on the backend host. Use persistent storage for SQLite and uploads; ephemeral hosting filesystems can lose data after restarts or redeploys.
 
 This is an evolving project. Run the build and tests before deploying changes.
+
+## Administrator controls
+
+A separately bootstrapped administrator account can open the Admin panel. Configure these values only in the backend host's private environment settings:
+
+- `ADMIN_USERNAME`: administrator username.
+- `ADMIN_PASSWORD_HASH`: salted scrypt password hash for the administrator bootstrap credential (never store the plain password here).
+- `ADMIN_ENCRYPTION_KEY`: a private 32-byte hexadecimal key used to encrypt provider API keys at rest.
+
+The Admin panel can review account metadata, suspend or delete ordinary accounts, and manage AI provider endpoints, models, priorities, and API keys. Provider keys are encrypted on the server and are never returned to the browser. Administrators cannot read user conversations, messages, memories, or uploaded files. Admin routes require a valid session and the administrator role.
+
+The configured administrator bootstrap hash is applied at server startup. Keep the three administrator environment values private and back them up securely. If the SQLite database is stored on an ephemeral host filesystem, administrator-managed provider records may be lost when that filesystem resets.

@@ -1,4 +1,5 @@
-import { config, getProviderOrder, type ProviderConfig } from "./config.js";
+import { config, type ProviderConfig } from "./config.js";
+import { getActiveProviders } from "./providerStore.js";
 import type { ProviderMessage } from "./brain.js";
 
 export type ProviderStream={provider:string;content:string};
@@ -34,7 +35,7 @@ async function* streamFrom(provider:ProviderConfig,messages:ProviderMessage[],si
 
 /** Falls back only before emitting content, avoiding duplicate or mixed answers. */
 export async function* streamCompletion(messages:ProviderMessage[],signal:AbortSignal):AsyncGenerator<ProviderStream>{
-  const providers=getProviderOrder();
+  const providers=getActiveProviders();
   if(!providers.length)throw new Error("No AI provider configured. Add at least one provider key and model to the root .env file.");
   const failures:string[]=[];
   for(const provider of providers){
