@@ -18,7 +18,7 @@ const schema=z.object({
   AI_PROVIDER_ORDER:z.string().default("gemini,groq,openrouter"),
   GEMINI_BASE_URL:z.string().url().default("https://generativelanguage.googleapis.com/v1beta/openai"),
   GEMINI_API_KEY:z.string().optional().default(""),
-  GEMINI_MODEL:z.string().default("gemini-2.5-flash"),
+  GEMINI_MODEL:z.string().default("gemini-3.5-flash-lite"),
   GROQ_BASE_URL:z.string().url().default("https://api.groq.com/openai/v1"),
   GROQ_API_KEY:z.string().optional().default(""),
   GROQ_MODEL:z.string().default("llama-3.3-70b-versatile"),
