@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ChangeEvent} from "react";
+import {useEffect,useRef,useState,type ChangeEvent,type FormEvent} from "react";
 import ReactMarkdown from "react-markdown";
 import {Plus,Send,PanelLeft,Trash2,Sun,Moon,Copy,Settings,MessageSquare, X, Sparkles, AlertCircle, KeyRound,Paperclip,FileText,LogOut,UserRound} from "lucide-react";
 type Upload={id:string;name:string;mimeType:string;size:number;url?:string};
@@ -13,7 +13,7 @@ export default function App(){
  const bottom=useRef<HTMLDivElement>(null),field=useRef<HTMLTextAreaElement>(null),filePicker=useRef<HTMLInputElement>(null);
  const refresh=async()=>{try{const [c,h,m]=await Promise.all([api("/api/conversations"),api("/api/health"),api("/api/memories")]);setChats(c);setReady(h.providerReady);setMemories(m);}catch(e){setError((e as Error).message);}};
  useEffect(()=>{api("/api/auth/me").then((r:any)=>{setAuthUser(r.user);return refresh();}).catch(()=>{}).finally(()=>setAuthReady(true));},[]);useEffect(()=>{bottom.current?.scrollIntoView({behavior:"smooth"});},[messages]);
- const submitAuth=async(e:React.FormEvent)=>{e.preventDefault();setAuthBusy(true);setError("");try{const result=await api(authMode==="signup"?"/api/auth/signup":"/api/auth/login",{method:"POST",body:JSON.stringify(authMode==="signup"?{displayName:authName,email:authEmail,password:authPassword}:{email:authEmail,password:authPassword})});setAuthUser(result.user);await refresh();}catch(e){setError((e as Error).message);}finally{setAuthBusy(false);}};
+ const submitAuth=async(e:FormEvent)=>{e.preventDefault();setAuthBusy(true);setError("");try{const result=await api(authMode==="signup"?"/api/auth/signup":"/api/auth/login",{method:"POST",body:JSON.stringify(authMode==="signup"?{displayName:authName,email:authEmail,password:authPassword}:{email:authEmail,password:authPassword})});setAuthUser(result.user);await refresh();}catch(e){setError((e as Error).message);}finally{setAuthBusy(false);}};
  const logout=async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"});}finally{setAuthUser(null);setChats([]);setMessages([]);setMemories([]);setActive("");setAttachments([]);setSettings(false);}};
 
  const newChat=async()=>{try{const c=await api("/api/conversations",{method:"POST",body:"{}"});setChats((v)=>[c,...v]);setActive(c.id);setMessages([]);setAttachments([]);setError("");setSettings(false);field.current?.focus();}catch(e){setError((e as Error).message);}};
