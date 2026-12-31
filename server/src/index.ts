@@ -15,9 +15,10 @@ import { streamCompletion } from "./provider.js";
 import { z } from "zod";
 import { hashPassword,verifyPassword,setSession,clearSession,requireAuth } from "./auth.js";
 
+const allowedOrigins=[config.CLIENT_ORIGIN,...config.CLIENT_ORIGINS.split(",")].map(value=>value.trim()).filter(Boolean);
 const app=express();
 app.use(helmet());
-app.use(cors({origin:config.CLIENT_ORIGIN,credentials:true}));
+app.use(cors({origin:allowedOrigins,credentials:true}));
 app.use(express.json({limit:"256kb"}));
 app.use("/api",rateLimit({windowMs:60_000,limit:30,standardHeaders:true,legacyHeaders:false}));
 const now=()=>new Date().toISOString();
@@ -36,7 +37,7 @@ function validateFile(buffer:Buffer,ext:string){
   return !buffer.includes(0);
 }
 app.get("/api/health",(_req,res)=>res.json({ok:true,providerReady,providers:getProviderOrder().map(p=>p.name),product:"Predex AI"}));
-app.use("/api",(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&req.headers.origin!==config.CLIENT_ORIGIN)return res.status(403).json({error:"Request origin not allowed."});next();});
+app.use("/api",(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&(!req.headers.origin||!allowedOrigins.includes(req.headers.origin)))return res.status(403).json({error:"Request origin not allowed."});next();});
 app.post("/api/auth/signup",async(req,res)=>{
  const parsed=z.object({email:z.string().trim().email().max(254),password:z.string().min(10).max(128),displayName:z.string().trim().min(1).max(40)}).safeParse(req.body);
  if(!parsed.success)return res.status(400).json({error:"Enter a valid email, a password with at least 10 characters, and a display name."});
