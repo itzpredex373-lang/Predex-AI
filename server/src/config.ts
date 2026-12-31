@@ -32,7 +32,7 @@ const schema=z.object({
   ADMIN_ENCRYPTION_KEY:z.string().optional().default("")
 });
 export const config=schema.parse(process.env);
-export type ProviderName="gemini"|"groq"|"openrouter"|"custom";
+export type ProviderName=string;
 export type ProviderConfig={name:ProviderName;baseUrl:string;apiKey:string;model:string};
 const configured:Record<ProviderName,ProviderConfig>={
   gemini:{name:"gemini",baseUrl:config.GEMINI_BASE_URL,apiKey:config.GEMINI_API_KEY,model:config.GEMINI_MODEL},
