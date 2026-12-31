@@ -67,7 +67,7 @@ app.use("/api/admin",requireAdmin);
 app.get("/api/admin/overview",(_req,res)=>{
  const users=db.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN is_banned=1 THEN 1 ELSE 0 END) AS banned FROM users").get();
  const chats=db.prepare("SELECT COUNT(*) AS total FROM conversations").get();
- res.json({users,chats,providers:listAdminProviders().length});
+ res.json({users,chats});
 });
 app.get("/api/admin/users",(_req,res)=>{
  const rows=db.prepare("SELECT u.id,u.username,u.display_name AS displayName,u.created_at AS createdAt,u.role,u.is_banned AS isBanned,(SELECT COUNT(*) FROM conversations c WHERE c.owner_id=u.id) AS chatCount FROM users u ORDER BY u.created_at DESC LIMIT 300").all();
