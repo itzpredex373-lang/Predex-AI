@@ -67,3 +67,7 @@ A separately bootstrapped administrator account can open the Admin panel. Config
 The Admin panel can review account metadata, suspend or delete ordinary accounts, and manage AI provider endpoints, models, priorities, and API keys. Provider keys are encrypted on the server and are never returned to the browser. Administrators cannot read user conversations, messages, memories, or uploaded files. Admin routes require a valid session and the administrator role.
 
 The configured administrator bootstrap hash is applied at server startup. Keep the three administrator environment values private and back them up securely. If the SQLite database is stored on an ephemeral host filesystem, administrator-managed provider records may be lost when that filesystem resets.
+
+### Account ranks
+
+Every account has one of three ranks: `user`, `vip`, or `admin`. New signups start as `user`. Administrators can change a member's rank from Admin panel → User management. VIP is a recognition/access rank; it does not grant administrative API access. Only `admin` can access administrator routes. The system prevents removing or suspending the last active administrator, and an administrator cannot demote their own account from the panel.
