@@ -39,27 +39,38 @@ function validateFile(buffer:Buffer,ext:string){
 app.get("/api/health",(_req,res)=>res.json({ok:true,providerReady,providers:getProviderOrder().map(p=>p.name),product:"Predex AI"}));
 app.use("/api",(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&(!req.headers.origin||!allowedOrigins.includes(req.headers.origin)))return res.status(403).json({error:"Request origin not allowed."});next();});
 app.post("/api/auth/signup",async(req,res)=>{
- const parsed=z.object({email:z.string().trim().email().max(254),password:z.string().min(10).max(128),displayName:z.string().trim().min(1).max(40)}).safeParse(req.body);
- if(!parsed.success)return res.status(400).json({error:"Enter a valid email, a password with at least 10 characters, and a display name."});
- const email=parsed.data.email.toLowerCase();
- if(db.prepare("SELECT id FROM users WHERE email=?").get(email))return res.status(409).json({error:"An account with this email already exists."});
- const id=randomUUID(),createdAt=now(),passwordHash=await hashPassword(parsed.data.password);
- db.prepare("INSERT INTO users(id,email,password_hash,display_name,created_at) VALUES(?,?,?,?,?)").run(id,email,passwordHash,parsed.data.displayName,createdAt);
- setSession(res,id);res.status(201).json({user:{id,email,displayName:parsed.data.displayName}});
+ const parsed=z.object({username:z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/),password:z.string().min(10).max(128),confirmPassword:z.string().min(10).max(128)}).refine(v=>v.password===v.confirmPassword,{path:["confirmPassword"],message:"Passwords do not match."}).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:parsed.error.issues[0]?.message||"Enter a valid username and matching passwords."});
+ const username=parsed.data.username.toLowerCase();
+ if(db.prepare("SELECT id FROM users WHERE username=?").get(username))return res.status(409).json({error:"That username is already taken. Choose another one."});
+ const id=randomUUID(),createdAt=now(),passwordHash=await hashPassword(parsed.data.password),internalEmail=username+"@accounts.predex.invalid";
+ const displayName=username;
+ db.prepare("INSERT INTO users(id,email,password_hash,display_name,created_at,username) VALUES(?,?,?,?,?,?)").run(id,internalEmail,passwordHash,displayName,createdAt,username);
+ setSession(res,id);res.status(201).json({user:{id,username,displayName}});
 });
 app.post("/api/auth/login",async(req,res)=>{
- const parsed=z.object({email:z.string().trim().email().max(254),password:z.string().min(1).max(128)}).safeParse(req.body);
- if(!parsed.success)return res.status(400).json({error:"Enter your email and password."});
- const user=db.prepare("SELECT id,email,password_hash AS passwordHash,display_name AS displayName FROM users WHERE email=?").get(parsed.data.email.toLowerCase()) as {id:string;email:string;passwordHash:string;displayName:string}|undefined;
- if(!user||!(await verifyPassword(parsed.data.password,user.passwordHash)))return res.status(401).json({error:"Email or password is incorrect."});
- setSession(res,user.id);res.json({user:{id:user.id,email:user.email,displayName:user.displayName}});
+ const parsed=z.object({username:z.string().trim().min(3).max(24),password:z.string().min(1).max(128)}).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:"Enter your username and password."});
+ const user=db.prepare("SELECT id,username,password_hash AS passwordHash,display_name AS displayName FROM users WHERE username=?").get(parsed.data.username.toLowerCase()) as {id:string;username:string;passwordHash:string;displayName:string}|undefined;
+ if(!user||!(await verifyPassword(parsed.data.password,user.passwordHash)))return res.status(401).json({error:"Username or password is incorrect."});
+ setSession(res,user.id);res.json({user:{id:user.id,username:user.username,displayName:user.displayName}});
 });
 app.post("/api/auth/logout",(req,res)=>{clearSession(req,res);res.status(204).end();});
 app.use("/api",requireAuth);
 app.get("/api/auth/me",(req,res)=>{
- const user=db.prepare("SELECT id,email,display_name AS displayName FROM users WHERE id=?").get(req.userId);
+ const user=db.prepare("SELECT id,username,display_name AS displayName FROM users WHERE id=?").get(req.userId);
  if(!user)return res.status(401).json({error:"Account not found. Please sign in again."});
  res.json({user});
+});
+app.get("/api/export", (req,res)=>{
+ const user=db.prepare("SELECT username FROM users WHERE id=?").get(req.userId) as {username:string}|undefined;
+ if(!user)return res.status(401).json({error:"Account not found."});
+ const conversations=db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM conversations WHERE owner_id=? ORDER BY created_at").all(req.userId) as Array<{id:string;title:string;createdAt:string;updatedAt:string}>;
+ const exported=conversations.map(chat=>({...chat,messages:db.prepare("SELECT role,content,created_at AS createdAt,attachments_json AS attachments FROM messages WHERE conversation_id=? ORDER BY created_at").all(chat.id)}));
+ const date=now().slice(0,10);
+ res.setHeader("Content-Type","application/json; charset=utf-8");
+ res.setHeader("Content-Disposition",`attachment; filename="predex-ai-chats-${date}.json"`);
+ res.json({app:"Predex AI",formatVersion:1,exportedAt:now(),username:user.username,conversations:exported});
 });
 app.get("/api/conversations",(_req,res)=>{
   const rows=db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM conversations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100").all(_req.userId);
