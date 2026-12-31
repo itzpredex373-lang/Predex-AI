@@ -26,7 +26,10 @@ const schema=z.object({
   OPENROUTER_BASE_URL:z.string().url().default("https://openrouter.ai/api/v1"),
   OPENROUTER_API_KEY:z.string().optional().default(""),
   OPENROUTER_MODEL:z.string().default("openrouter/free"),
-  AI_TIMEOUT_MS:z.coerce.number().int().min(1000).max(120000).default(45000)
+  AI_TIMEOUT_MS:z.coerce.number().int().min(1000).max(120000).default(45000),
+  ADMIN_USERNAME:z.string().optional().default(""),
+  ADMIN_PASSWORD_HASH:z.string().optional().default(""),
+  ADMIN_ENCRYPTION_KEY:z.string().optional().default("")
 });
 export const config=schema.parse(process.env);
 export type ProviderName="gemini"|"groq"|"openrouter"|"custom";
