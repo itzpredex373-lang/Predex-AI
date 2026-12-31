@@ -6,6 +6,7 @@ on:
     paths:
       - "client/**"
       - "server/src/auth.ts"
+      - "server/src/index.ts"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
