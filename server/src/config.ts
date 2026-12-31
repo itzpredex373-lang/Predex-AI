@@ -29,7 +29,8 @@ const schema=z.object({
   AI_TIMEOUT_MS:z.coerce.number().int().min(1000).max(120000).default(45000),
   ADMIN_USERNAME:z.string().optional().default(""),
   ADMIN_PASSWORD_HASH:z.string().optional().default(""),
-  ADMIN_ENCRYPTION_KEY:z.string().optional().default("")
+  ADMIN_ENCRYPTION_KEY:z.string().optional().default(""),
+  SESSION_SECRET:z.string().optional().default("")
 });
 export const config=schema.parse(process.env);
 export type ProviderName=string;
