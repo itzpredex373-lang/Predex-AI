@@ -199,7 +199,7 @@ app.post("/api/chat",async(req,res)=>{
   let history:ChatMessage[];
   try{history=validateHistory(parsed.data.messages);}catch(e){return res.status(400).json({error:(e as Error).message});}
   if(history.at(-1)?.role!=="user")return res.status(400).json({error:"The latest message must be from the user."});
-  if(!providerReady)return res.status(503).json({error:"Predex AI is ready, but its AI provider is not configured yet. Add your API settings to .env."});
+  if(!getActiveProviders().length)return res.status(503).json({error:"Predex AI is ready, but its AI provider is not configured yet. Add your API settings to .env."});
   const attached=parsed.data.attachments.map(id=>db.prepare("SELECT * FROM uploads WHERE id=? AND owner_id=?").get(id,req.userId) as any).filter(Boolean);
   if(attached.length!==parsed.data.attachments.length)return res.status(400).json({error:"One or more attached files are no longer available. Please attach them again."});
   const totalBytes=attached.reduce((sum:number,f:any)=>sum+f.size_bytes,0);
